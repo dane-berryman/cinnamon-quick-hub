@@ -45,6 +45,7 @@
       "keys": [
         "show-wired",
         "show-bluetooth",
+        "show-kdeconnect",
         "show-wifi",
         "show-vpn",
         "show-power",
@@ -124,6 +125,12 @@
     "default": true,
     "description": "Bluetooth",
     "tooltip": "Bluetooth radio, with a panel listing paired devices"
+  },
+  "show-kdeconnect": {
+    "type": "switch",
+    "default": true,
+    "description": "KDE Connect",
+    "tooltip": "Show connected devices and ring a phone when KDE Connect is installed"
   },
   "show-wifi": {
     "type": "switch",

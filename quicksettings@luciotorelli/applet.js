@@ -659,7 +659,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         // Bound as key -> this.key_with_underscores, so the schema stays the
         // single place a setting is described.
         [
-            "show-wired", "show-bluetooth", "show-wifi", "show-vpn", "show-power", "show-fan",
+            "show-wired", "show-bluetooth", "show-kdeconnect", "show-wifi", "show-vpn", "show-power", "show-fan",
             "show-nightlight", "show-awake", "show-airplane",
             "body-toggles",
             "pill-padding", "pill-radius", "pill-icon-size", "pill-spacing",
@@ -695,6 +695,10 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
 
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
+                if (this.tiles.kdeconnect) {
+                    delete this.panelCache.kdeconnect;
+                    this._fetchKdeConnect(rows => { this.panelCache.kdeconnect = rows; });
+                }
                 this._prefetchPanels();
                 return;
             }
@@ -849,12 +853,6 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         spacer.set_x_expand(true);
         row.add_child(spacer);
 
-        if (GLib.find_program_in_path("kdeconnect-app")) {
-            const kdeConnect = this._circleButton("phone-symbolic", "kdeconnect-app");
-            kdeConnect.accessible_name = "KDE Connect";
-            new imports.ui.tooltips.Tooltip(kdeConnect, "KDE Connect");
-            row.add_child(kdeConnect);
-        }
         const screenshot = screenshotCommand();
         if (screenshot) {
             row.add_child(this._circleButton("applets-screenshooter-symbolic", screenshot));
@@ -1058,7 +1056,10 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     _tileSpecs() {
         // this["show_" + key] comes from the matching show-<key> schema entry.
-        return this._allTileSpecs().filter((spec) => this["show_" + spec.key] !== false);
+        return this._allTileSpecs().filter((spec) =>
+            this["show_" + spec.key] !== false &&
+            (spec.key !== "kdeconnect" || GLib.find_program_in_path("kdeconnect-app"))
+        );
     }
 
     /**
@@ -1098,6 +1099,12 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 onToggle: (state) => this._setVpn(state),
             },
             // Multi-choice pills: no onToggle, so both halves open the panel.
+            {
+                key: "kdeconnect",
+                icon: "phone-symbolic",
+                title: _("KDE Connect"),
+                expand: "kdeconnect",
+            },
             {
                 key: "power",
                 icon: "power-profile-balanced-symbolic",
@@ -1500,6 +1507,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             wired: (c) => this._fetchWired(c),
             wifi: (c) => this._fetchWifi(c),
             vpn: (c) => this._fetchVpn(c),
+            kdeconnect: (c) => this._fetchKdeConnect(c),
             bluetooth: (c) => this._fetchBluetooth(c),
             audio: (c) => this._fetchAudio(c),
             power: (c) => this._fetchPower(c),
@@ -1530,6 +1538,12 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 title: _("Wi-Fi"),
                 link: _("Wi-Fi Settings"),
                 command: "cinnamon-settings network",
+            },
+            kdeconnect: {
+                icon: "phone-symbolic",
+                title: _("KDE Connect"),
+                link: _("Manage Devices"),
+                command: "kdeconnect-app",
             },
             bluetooth: {
                 icon: "bluetooth-symbolic",
@@ -1950,6 +1964,44 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 }))
             );
         });
+    }
+
+    _fetchKdeConnect(cb) {
+        // Ask for reachable, paired devices only. Keep names out of commands.
+        Gio.DBus.session.call("org.kde.kdeconnect", "/modules/kdeconnect",
+            "org.kde.kdeconnect.daemon", "deviceNames",
+            new GLib.Variant("(bb)", [true, true]), null,
+            Gio.DBusCallFlags.NONE, 3000, null, (bus, result) => {
+                let devices;
+                try {
+                    [devices] = bus.call_finish(result).deep_unpack();
+                } catch (error) {
+                    global.logError(error);
+                }
+                const ids = Object.keys(devices || {});
+                const status = !devices ? _("Unavailable") :
+                    !ids.length ? _("No devices connected") :
+                    ids.length === 1 ? devices[ids[0]] : ids.length + _(" connected");
+                const tile = this.tiles.kdeconnect;
+                if (tile) {
+                    tile.setActive(ids.length > 0);
+                    tile.setSubtitle(status);
+                }
+                if (!ids.length) {
+                    cb([{ kind: "note", text: status }]);
+                    return;
+                }
+                cb(ids.map(id => ({
+                    kind: "row",
+                    icon: "phone-symbolic",
+                    label: devices[id],
+                    action: _("Ring"),
+                    run: () => {
+                        Util.spawn(["kdeconnect-cli", "--device", id, "--ring"]);
+                        this.menu.close(true);
+                    },
+                })));
+            });
     }
 
     /**
