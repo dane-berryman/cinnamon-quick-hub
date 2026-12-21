@@ -612,6 +612,13 @@ class QuickTile {
     }
 }
 
+function screenshotCommand() {
+    for (const app of ["cinnamon-screenshot", "gnome-screenshot"]) {
+        if (GLib.find_program_in_path(app)) return app + " -i";
+    }
+    return null;
+}
+
 /**
  * QuickSettingsApplet - a GNOME-style control centre for Cinnamon.
  *
@@ -842,7 +849,16 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         spacer.set_x_expand(true);
         row.add_child(spacer);
 
-        row.add_child(this._circleButton("applets-screenshooter-symbolic", "gnome-screenshot -i"));
+        if (GLib.find_program_in_path("kdeconnect-app")) {
+            const kdeConnect = this._circleButton("phone-symbolic", "kdeconnect-app");
+            kdeConnect.accessible_name = "KDE Connect";
+            new imports.ui.tooltips.Tooltip(kdeConnect, "KDE Connect");
+            row.add_child(kdeConnect);
+        }
+        const screenshot = screenshotCommand();
+        if (screenshot) {
+            row.add_child(this._circleButton("applets-screenshooter-symbolic", screenshot));
+        }
         row.add_child(this._circleButton("emblem-system-symbolic", "cinnamon-settings"));
         row.add_child(this._circleButton("changes-prevent-symbolic", "cinnamon-screensaver-command --lock"));
         row.add_child(this._circleButton("system-shutdown-symbolic", "cinnamon-session-quit --power-off"));
@@ -2730,6 +2746,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
  * @throws {Error} If the `ddcutil detect` command fails, logs the error and shows a notification dialog.
  */
 async function getDisplays() {
+    if (!GLib.find_program_in_path("ddcutil")) return [];
     const ddcutilOutput = await new Promise((resolve, reject) => {
         Util.spawnCommandLineAsyncIO(
             `ddcutil detect`,
