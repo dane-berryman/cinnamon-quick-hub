@@ -2,6 +2,8 @@
 
 Quick Settings puts Wi-Fi, Bluetooth, VPN, sound, brightness and power controls in one menu on your Cinnamon panel. Expand a pill to see more options, such as available networks or connected phones.
 
+<img src="screenshots/quick-settings.png" width="416" alt="Quick Settings on Cinnamon with volume and brightness sliders, Wi-Fi, Bluetooth and KDE Connect pills">
+
 This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.com/luciotorelli/quicksettings-mint) adds KDE Connect integration and support for Cinnamon 6.8. The applet has been tested on Fedora 45 with Cinnamon 6.8.4.
 
 ## What’s new in this fork
