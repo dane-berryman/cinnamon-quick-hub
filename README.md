@@ -1,36 +1,50 @@
-# Quick Settings Panel for Linux Mint
+# Quick Settings for Cinnamon
 
-## Project Overview
-Quick Settings Panel for Linux Mint that provides users with quick access to essential system settings. While Linux Mint is my favourite Linux flavor, I have been missing a quick settings panel.
+Quick Settings puts Wi-Fi, Bluetooth, VPN, sound, brightness and power controls in one menu on your Cinnamon panel. Expand a pill to see more options, such as available networks or connected phones.
 
-## User Stories
-The following user stories describe what users should be able to do with the Quick Settings Panel:
+This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.com/luciotorelli/quicksettings-mint) adds KDE Connect integration and support for Cinnamon 6.8. The applet has been tested on Fedora 45 with Cinnamon 6.8.4.
 
-- **Wi-Fi Management**: Users should be able to turn Wi-Fi on and off with a single click and access Wi-Fi settings for more advanced options.
+## What’s new in this fork
 
-- **Bluetooth Management**: Users should be able to turn Bluetooth on and off easily and access Bluetooth settings to manage connected devices.
+### KDE Connect
 
-- **Wi-Fi Settings**: Users should be able to access the Wi-Fi settings for more advanced management of Wi-Fi networks.
+Open Quick Settings to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.
 
-- **Bluetooth Settings**: Users should be able to access Bluetooth settings to manage paired devices and other Bluetooth options.
+- Choose **Ring** beside a phone to find it without leaving Quick Settings.
+- Choose **Manage Devices** to open KDE Connect and pair a device.
 
-- **Laptop Screen Brightness**: Users should be able to adjust the brightness of their laptop monitor directly from the panel.
+Only paired, reachable devices appear in the list. If the list is empty, check that your phone is paired and reachable. The pill appears when `kdeconnect-app` is installed. You can hide it in the applet settings.
 
-- **Battery Status and Power**: Users should be able to check the current battery level of their laptop and manage power settings.
+### Screenshot detection
 
-- **Volume Control**: Users should be able to change the system volume using a simple slider.
+The screenshot button opens an interactive capture window. It prefers `cinnamon-screenshot` and falls back to `gnome-screenshot` on systems that use the older tool. If neither is installed, the button stays hidden.
 
-- **Monitor Controls**: Users should be able to change the contrast and brightness of connected monitors using `ddcutil`.
+### Optional external monitor controls
 
-- **Night Light Control**: Users should be able to turn the night light on or off, reducing blue light and making the screen easier on the eyes during nighttime use.
+The applet skips external monitor detection when `ddcutil` is missing. Volume and laptop brightness controls work independently. External brightness and contrast controls require a DDC/CI-compatible monitor and permission to access its I²C bus.
 
-- **Shutdown Button**: Users should have a button that allows them to shut down the system directly from the Quick Settings Panel, providing a quick and easy way to power off their computer.
+## Install
 
-## Agile Sprints Table
-| Implemented | Sprint | Note |
-|-------------|--------|------|
-| [ ] | **Sprint 1: Wi-Fi Toggle & Settings** |  |
-| [ ] | **Sprint 2: Bluetooth Toggle & Settings** |  |
-| [ ] | **Sprint 3: Laptop Screen Brightness & Battery** |  |
-| [ ] | **Sprint 4: Volume & Monitor Controls** | Note: `ddcutil` needs to be installed. |
-| [ ] | **Sprint 5: Night Light & Shutdown Button** |  |
+With Git installed, run these commands as your regular user.
+
+```bash
+git clone https://github.com/dane-berryman/quicksettings-cinnamon.git
+cd quicksettings-cinnamon
+mkdir -p ~/.local/share/cinnamon/applets
+cp -R quicksettings@luciotorelli ~/.local/share/cinnamon/applets/
+```
+
+Right-click the Cinnamon panel, select **Applets**, find **Quick Settings** and click **+**. Right-click the applet and choose **Configure** to change which pills and sliders appear.
+
+This fork keeps the original applet ID, `quicksettings@luciotorelli`. Installing it over a local copy of the original replaces that copy’s files. Back up any local edits first.
+
+## Update
+
+From inside your cloned repository, run the following commands.
+
+```bash
+git pull --ff-only
+cp -R quicksettings@luciotorelli ~/.local/share/cinnamon/applets/
+```
+
+If the applet is already running, log out and back in to load the updated files.
