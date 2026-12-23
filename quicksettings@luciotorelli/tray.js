@@ -540,9 +540,11 @@ class TrayIcon {
         else this.actor.remove_style_class_name("vertical");
 
         // In the panel the icon fills its slot (the app's menu is placed by
-        // it); in the popup grid it keeps its natural size.
+        // it). In the popup each icon gets the same square slot.
         this.actor.x_expand = !this.inOverflow;
         this.actor.y_expand = !this.inOverflow;
+        const side = this.inOverflow ? this.applet.overflowIconSize * global.ui_scale : -1;
+        this.icon_holder.set_size(side, side);
         this.actor.set_style(this.inOverflow ? "padding: 4px;" : null);
 
         this._setIconName(this.proxy.icon_name);
@@ -557,6 +559,7 @@ class TrayIcon {
     }
 
     _setIconName(iconName) {
+        this._loaderHandle = null;
         if (!iconName) {
             this.icon_holder.hide();
             return;
@@ -568,13 +571,19 @@ class TrayIcon {
 
         // Symbolic icons are assumed to be square and suitable for an St.Icon.
         if (iconName.includes("/") && type != St.IconType.SYMBOLIC) {
+            // St.Icon scales logical sizes automatically. TextureCache takes pixels.
+            const pixels = this.inOverflow ? size * global.ui_scale : size;
             this._loaderHandle = St.TextureCache.get_default().load_image_from_file_async(
                 iconName,
                 // In a horizontal panel the image may be wider than tall.
-                (this.actor.vertical || this.inOverflow) ? size : -1,
-                size,
+                (this.actor.vertical || this.inOverflow) ? pixels : -1,
+                pixels,
                 (cache, handle, actor) => {
                     if (handle !== this._loaderHandle) return;   // a newer icon is on its way
+                    if (this.inOverflow) {
+                        const ratio = pixels / Math.max(actor.width, actor.height, 1);
+                        actor.set_size(Math.round(actor.width * ratio), Math.round(actor.height * ratio));
+                    }
                     this.icon_holder.child = actor;
                     this.icon_holder.show();
                 });
@@ -679,6 +688,7 @@ class TrayIcon {
     }
 
     destroy() {
+        this._loaderHandle = null;
         for (let id of this._timers) Mainloop.source_remove(id);
         this._timers.clear();
         if (this._propsId) {
