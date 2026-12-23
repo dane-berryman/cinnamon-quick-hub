@@ -640,6 +640,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
+        this.actor.set_style("border-radius: 999px;");
         this.detecting = false;
         // Replaced by the battery readout as soon as one is found; this is
         // only what shows if the machine has no battery at all.
