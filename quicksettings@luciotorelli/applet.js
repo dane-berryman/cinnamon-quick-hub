@@ -837,7 +837,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      * @private
      */
     _buildHeader() {
-        const row = new St.BoxLayout({ vertical: false, style: "spacing: 6px;" });
+        const row = new St.BoxLayout({ vertical: false, style: "spacing: 6px; padding-bottom: 8px;" });
         row.set_x_expand(true);
 
         const battery = new St.BoxLayout({ vertical: false, style: "spacing: 6px;" });
