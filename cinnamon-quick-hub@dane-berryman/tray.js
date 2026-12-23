@@ -1619,6 +1619,10 @@ var TrayOverflow = class TrayOverflow {
     }
 
     openEditor() {
+        if (this.editor.isOpen) {
+            this.editor.close(false);
+            return;
+        }
         this._cancelHoverOpen();
         this.menu.close(false);
         this._fillManageMenu(this.editor);
@@ -1721,6 +1725,10 @@ var TrayOverflow = class TrayOverflow {
 
     _fillManageMenu(subMenu, focusKey) {
         subMenu.removeAll();
+        const done = new PopupMenu.PopupMenuItem(_("Done"));
+        done.connect("activate", () => subMenu.close(false));
+        subMenu.addMenuItem(done);
+        subMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         let items = {};
 
         let entries = this._knownEntries();
@@ -1792,6 +1800,7 @@ var TrayOverflow = class TrayOverflow {
     }
 
     destroy() {
+        this.editor.close(false);
         this.menu.close(false);
         this._removed = true;
         this._cancelHoverOpen();
