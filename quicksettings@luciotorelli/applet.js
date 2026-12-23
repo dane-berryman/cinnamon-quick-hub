@@ -623,8 +623,8 @@ function screenshotCommand() {
 /**
  * QuickSettingsApplet - a GNOME-style control centre for Cinnamon.
  *
- * Layout, top to bottom: a header strip (battery plus screenshot, settings,
- * lock and power buttons), full-width volume and panel-brightness sliders, a
+ * Layout, top to bottom: a header strip (battery plus screenshot and settings
+ * buttons), full-width volume and panel-brightness sliders, a
  * two-column grid of toggle pills, then the DDC/CI monitor controls.
  *
  * @extends Applet.IconApplet
@@ -884,8 +884,6 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             row.add_child(this._circleButton("applets-screenshooter-symbolic", screenshot));
         }
         row.add_child(this._circleButton("emblem-system-symbolic", "cinnamon-settings"));
-        row.add_child(this._circleButton("changes-prevent-symbolic", "cinnamon-screensaver-command --lock"));
-        row.add_child(this._circleButton("system-shutdown-symbolic", "cinnamon-session-quit --power-off"));
 
         return row;
     }
