@@ -444,7 +444,8 @@ class QuickTile {
         this.actor = new St.BoxLayout({ vertical: false, reactive: true });
         this.actor.set_x_expand(true);
 
-        const inner = new St.BoxLayout({ vertical: false, style: "spacing: 10px;" });
+        // Reserve two lines even when a pill has no subtitle.
+        const inner = new St.BoxLayout({ vertical: false, style: "spacing: 10px; min-height: 34px;" });
         this.icon = new St.Icon({
             icon_name: spec.icon,
             icon_type: St.IconType.SYMBOLIC,
@@ -452,7 +453,7 @@ class QuickTile {
         });
         inner.add_child(this.icon);
 
-        const text = new St.BoxLayout({ vertical: true });
+        const text = new St.BoxLayout({ vertical: true, y_align: Clutter.ActorAlign.CENTER });
         this.titleLabel = new St.Label({ text: spec.title });
         text.add_child(this.titleLabel);
         this.subtitleLabel = new St.Label({ text: "" });
@@ -643,6 +644,17 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         // Replaced by the battery readout as soon as one is found; this is
         // only what shows if the machine has no battery at all.
         this.set_applet_icon_symbolic_name("preferences-system");
+        const radioIcon = (name, index) => {
+            const icon = new St.Icon({
+                icon_name: name, icon_type: St.IconType.SYMBOLIC,
+                icon_size: this.getPanelIconSize(St.IconType.SYMBOLIC),
+                style: "margin: 0 3px;",
+            });
+            this.actor.insert_child_at_index(icon, index);
+            return icon;
+        };
+        this.wifiIcon = radioIcon("network-wireless-symbolic", 0);
+        this.bluetoothIcon = radioIcon("bluetooth-symbolic", 1);
         this.panelIconName = null;
         this.set_show_label_in_vertical_panels(false);
         this.set_applet_tooltip(DEFAULT_TOOLTIP);
@@ -719,6 +731,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         // keep up on its own.
         this._batteryTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
             this._refreshBattery();
+            this._refreshRadios();
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -1014,36 +1027,6 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 (e) => global.logError("Error: " + e)
             ).then(() => infoOSD.destroy());
         });
-    }
-
-    /**
-     * Stand-in row shown when no DDC/CI display was found, so the scan can
-     * always be retried.
-     *
-     * @returns {object} The row actor.
-     * @private
-     */
-    _noMonitorRow() {
-        const row = new St.BoxLayout({ vertical: false, style: "spacing: 8px; padding: 2px 6px;" });
-        row.set_x_expand(true);
-        row.add_child(
-            new St.Icon({
-                icon_name: "video-display-symbolic",
-                icon_type: St.IconType.SYMBOLIC,
-                icon_size: 18,
-            })
-        );
-        const label = new St.Label({
-            text: _("No DDC/CI display"),
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        label.set_style("color: rgba(255,255,255,0.45);");
-        row.add_child(label);
-        const spacer = new St.Widget();
-        spacer.set_x_expand(true);
-        row.add_child(spacer);
-        row.add_child(this._detectButton());
-        return row;
     }
 
     /**
@@ -2149,11 +2132,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         }
 
         if (this.show_monitor_sliders !== false) {
-            if (this.monitors.length) {
-                this.monitors.forEach((monitor) => box.add_child(this._monitorRow(monitor)));
-            } else {
-                box.add_child(this._noMonitorRow());
-            }
+            this.monitors.forEach((monitor) => box.add_child(this._monitorRow(monitor)));
         }
 
         return box;
@@ -2357,7 +2336,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     _setWifi(state) {
         try {
-            GLib.spawn_command_line_async(state ? "nmcli radio wifi on" : "nmcli radio wifi off");
+            this._runRadioCommand(state ? "nmcli radio wifi on" : "nmcli radio wifi off");
         } catch (e) {
             global.logError("Error toggling Wi-Fi in Quick Settings applet: " + e);
         }
@@ -2371,7 +2350,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     _setBluetooth(state) {
         try {
-            GLib.spawn_command_line_async(
+            this._runRadioCommand(
                 state ? "bluetoothctl power on" : "bluetoothctl power off"
             );
         } catch (e) {
@@ -2387,7 +2366,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     _setAirplane(state) {
         try {
-            GLib.spawn_command_line_async(state ? "nmcli radio all off" : "nmcli radio all on");
+            this._runRadioCommand(state ? "nmcli radio all off" : "nmcli radio all on");
         } catch (e) {
             global.logError("Error toggling airplane mode in Quick Settings applet: " + e);
         }
@@ -2412,6 +2391,34 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         } catch (e) {
             global.logError("Error setting volume in Quick Settings applet: " + e);
         }
+    }
+
+    _runRadioCommand(command) {
+        const refresh = () => {
+            if (!this._removed) this._refreshRadios();
+        };
+        Util.spawnCommandLineAsync(command, refresh, refresh);
+    }
+
+    _refreshRadios() {
+        const size = this.getPanelIconSize(St.IconType.SYMBOLIC);
+        this.wifiIcon.set_icon_size(size);
+        this.bluetoothIcon.set_icon_size(size);
+        Util.spawnCommandLineAsyncIO("nmcli radio wifi", (out) => {
+            if (this._removed) return;
+            const on = String(out).trim() === "enabled";
+            this.wifiIcon.icon_name = on ? "network-wireless-symbolic" : "network-wireless-disabled-symbolic";
+            this.wifiIcon.opacity = on ? 255 : 130;
+            if (this.tiles.wifi) this.tiles.wifi.setActive(on);
+            if (this.tiles.airplane) this.tiles.airplane.setActive(!on);
+        });
+        Util.spawnCommandLineAsyncIO("bluetoothctl show", (out) => {
+            if (this._removed) return;
+            const on = String(out).includes("Powered: yes");
+            this.bluetoothIcon.icon_name = on ? "bluetooth-symbolic" : "bluetooth-disabled-symbolic";
+            this.bluetoothIcon.opacity = on ? 255 : 130;
+            if (this.tiles.bluetooth) this.tiles.bluetooth.setActive(on);
+        });
     }
 
     /**
@@ -2637,16 +2644,8 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             });
         }
 
+        this._refreshRadios();
         if (tile("wifi")) {
-            Util.spawnCommandLineAsyncIO("nmcli radio wifi", (stdout) => {
-                const on = String(stdout).trim() === "enabled";
-                if (tile("wifi")) {
-                    tile("wifi").setActive(on);
-                }
-                if (tile("airplane")) {
-                    tile("airplane").setActive(!on);
-                }
-            });
             Util.spawnCommandLineAsyncIO(
                 "nmcli -t -f active,ssid dev wifi",
                 (stdout) => {
@@ -2661,11 +2660,6 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         }
 
         if (tile("bluetooth")) {
-            Util.spawnCommandLineAsyncIO("bluetoothctl show", (stdout) => {
-                if (tile("bluetooth")) {
-                    tile("bluetooth").setActive(String(stdout).includes("Powered: yes"));
-                }
-            });
             // The connected device belongs on the pill, the same way the SSID
             // sits under Wi-Fi. Without this the pill said only "Bluetooth"
             // and you had to open the panel to see what was attached.
@@ -2729,6 +2723,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      * Drops the panel refresh timer when the applet goes away.
      */
     on_applet_removed_from_panel() {
+        this._removed = true;
         if (this._batteryTimerId) {
             GLib.source_remove(this._batteryTimerId);
             this._batteryTimerId = 0;
