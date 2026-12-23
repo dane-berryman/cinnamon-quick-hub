@@ -8,6 +8,14 @@ This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.co
 
 ## What’s new in this fork
 
+### Tray Overflow
+
+Right-click Quick Settings, choose **Configure → Tray Overflow** and turn on **Show the system tray in Quick Settings**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.
+
+Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. Choose **Icons shown in the panel** to pin or hide individual apps. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
+
+The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet. The [tray module](quicksettings@luciotorelli/tray.js) and its tray settings are licensed under [GPL-2.0-or-later](quicksettings@luciotorelli/COPYING.tray).
+
 ### KDE Connect
 
 Open Quick Settings to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.

@@ -640,7 +640,6 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
-        this.actor.set_style("border-radius: 999px;");
         this.detecting = false;
         // Replaced by the battery readout as soon as one is found; this is
         // only what shows if the machine has no battery at all.
@@ -684,8 +683,19 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             this.settings.bind(key, key.replace(/-/g, "_"), () => this._onSettingsChanged());
         });
 
+        // Keep the status button's hover surface separate from tray icons.
+        this.statusButton = new St.BoxLayout({ reactive: true, track_hover: true, style_class: "applet-box" });
+        this.statusButton.set_style("border-radius: 999px;");
+        for (const child of this.actor.get_children()) {
+            this.actor.remove_child(child);
+            this.statusButton.add_child(child);
+        }
+        this.actor.remove_style_class_name("applet-box");
+        this.actor.add_child(this.statusButton);
         this.menuManager = new PopupMenu.PopupMenuManager(this);
-        this.menu = new Applet.AppletPopupMenu(this, orientation);
+        this.menu = new Applet.AppletPopupMenu({ actor: this.statusButton, _applet: this }, orientation);
+        this.menu.connect("open-state-changed", (menu, open) =>
+            this.statusButton.change_style_pseudo_class("checked", open));
         this.menuManager.addMenu(this.menu);
 
         // Swapping a monitor leaves the old scan in place - the applet only
@@ -727,6 +737,8 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
 
         this._addMenuItems();
         this.updateStatus();
+        this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
+        this._syncTray();
 
         // The popup only refreshes when it opens; the panel readout has to
         // keep up on its own.
@@ -2713,8 +2725,31 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
     }
 
     /**
-     * Handles the applet click event, updating the status and toggling the menu visibility.
+     * Only load XApp and the tray controller when the tray is enabled.
      */
+    _syncTray() {
+        if (this.enableTray && !this.tray) {
+            const extension = imports.ui.extension.getCurrentExtension && imports.ui.extension.getCurrentExtension();
+            const Tray = extension ? extension.imports.tray : require("./tray");
+            this.tray = new Tray.TrayOverflow(this, this._orientation);
+            this.tray.manager_container.connect("enter-event", () => {
+                this._applet_tooltip.hide();
+                this._applet_tooltip.preventShow = true;
+            });
+            this.tray.manager_container.connect("leave-event", () => {
+                this._applet_tooltip.preventShow = false;
+            });
+        } else if (!this.enableTray && this.tray) {
+            this.tray.destroy();
+            this.tray = null;
+            this._applet_tooltip.preventShow = false;
+        }
+    }
+
+    on_show_all_clicked() {
+        if (this.tray) this.tray.on_show_all_clicked();
+    }
+
     on_applet_clicked() {
         this.updateStatus();
         this.menu.toggle();
@@ -2725,6 +2760,10 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     on_applet_removed_from_panel() {
         this._removed = true;
+        if (this.tray) {
+            this.tray.destroy();
+            this.tray = null;
+        }
         if (this._batteryTimerId) {
             GLib.source_remove(this._batteryTimerId);
             this._batteryTimerId = 0;

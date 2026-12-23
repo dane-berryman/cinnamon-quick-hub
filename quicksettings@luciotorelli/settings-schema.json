@@ -5,7 +5,8 @@
       "pillsPage",
       "appearancePage",
       "slidersPage",
-      "behaviourPage"
+      "behaviourPage",
+      "trayPage"
     ],
     "pillsPage": {
       "type": "page",
@@ -111,6 +112,69 @@
       "title": "Loading",
       "keys": [
         "prefetch-panels"
+      ]
+    },
+    "trayPage": {
+      "type": "page",
+      "title": "Tray Overflow",
+      "sections": [
+        "head-behaviour",
+        "head-button",
+        "head-attention",
+        "head-look",
+        "head-troubleshooting",
+        "head-reset"
+      ]
+    },
+    "head-behaviour": {
+      "type": "section",
+      "title": "Behaviour",
+      "keys": [
+        "enable-tray",
+        "hide-new-icons"
+      ]
+    },
+    "head-button": {
+      "type": "section",
+      "title": "Panel button",
+      "keys": [
+        "use-custom-icon",
+        "button-icon",
+        "button-custom-icon",
+        "show-count",
+        "open-on-hover",
+        "hover-delay",
+        "close-delay"
+      ]
+    },
+    "head-attention": {
+      "type": "section",
+      "title": "Icons that come back when they change",
+      "keys": [
+        "attention-delay-in",
+        "attention-delay-out"
+      ]
+    },
+    "head-look": {
+      "type": "section",
+      "title": "Overflow popup",
+      "keys": [
+        "columns",
+        "overflow-icon-size"
+      ]
+    },
+    "head-troubleshooting": {
+      "type": "section",
+      "title": "Troubleshooting",
+      "keys": [
+        "debug-log"
+      ]
+    },
+    "head-reset": {
+      "type": "section",
+      "title": "Reset",
+      "keys": [
+        "show-all-button"
       ]
     }
   },
@@ -296,5 +360,131 @@
     "default": true,
     "description": "Load panel contents as the popup opens",
     "tooltip": "Panel contents come from commands like nmcli and pactl, which take a moment. Reading them up front means a panel opens at its full size straight away instead of filling in. Turn off to only read them when a panel is actually opened"
+  },
+  "enable-tray": {
+    "type": "switch",
+    "default": false,
+    "description": "Show the system tray in Quick Settings",
+    "tooltip": "Remove standalone Tray Overflow or XApp Status from the panel to avoid duplicate icons."
+  },
+  "hide-new-icons": {
+    "type": "switch",
+    "default": false,
+    "description": "Send new tray icons to the overflow automatically (like Windows 11)",
+    "tooltip": "When on, every icon you haven't decided about yet goes into the ^ popup. Pin the ones you want in the panel."
+  },
+  "use-custom-icon": {
+    "type": "switch",
+    "default": false,
+    "description": "Use a custom icon"
+  },
+  "button-icon": {
+    "type": "combobox",
+    "default": "arrow",
+    "description": "Icon",
+    "options": {
+      "Arrow (points to the popup)": "arrow",
+      "Three dots": "dots",
+      "Grid": "grid"
+    },
+    "dependency": "!use-custom-icon"
+  },
+  "button-custom-icon": {
+    "type": "iconfilechooser",
+    "default": "",
+    "description": "Custom icon",
+    "dependency": "use-custom-icon"
+  },
+  "show-count": {
+    "type": "switch",
+    "default": false,
+    "description": "Show the number of hidden icons next to it"
+  },
+  "open-on-hover": {
+    "type": "switch",
+    "default": false,
+    "description": "Open the popup when the mouse is over the button",
+    "tooltip": "The popup closes again when the mouse leaves it (not while an app's menu from the popup is open)."
+  },
+  "hover-delay": {
+    "type": "spinbutton",
+    "default": 300,
+    "min": 0,
+    "max": 1500,
+    "step": 50,
+    "units": "milliseconds",
+    "description": "Delay before opening",
+    "dependency": "open-on-hover"
+  },
+  "close-delay": {
+    "type": "spinbutton",
+    "default": 500,
+    "min": 100,
+    "max": 3000,
+    "step": 100,
+    "units": "milliseconds",
+    "description": "Delay before closing when the mouse leaves",
+    "dependency": "open-on-hover"
+  },
+  "attention-delay-in": {
+    "type": "spinbutton",
+    "default": 0.5,
+    "min": 0,
+    "max": 30,
+    "step": 0.5,
+    "units": "seconds",
+    "description": "Wait before moving an icon into the panel",
+    "tooltip": "The new look must stay this long. 0 = immediately."
+  },
+  "attention-delay-out": {
+    "type": "spinbutton",
+    "default": 3,
+    "min": 0,
+    "max": 60,
+    "step": 0.5,
+    "units": "seconds",
+    "description": "Wait before moving it back to the overflow",
+    "tooltip": "Prevents flickering when an app briefly shows its normal icon in between."
+  },
+  "columns": {
+    "type": "spinbutton",
+    "default": 5,
+    "min": 1,
+    "max": 12,
+    "step": 1,
+    "units": "icons",
+    "description": "Icons per row"
+  },
+  "overflow-icon-size": {
+    "type": "spinbutton",
+    "default": 22,
+    "min": 16,
+    "max": 48,
+    "step": 2,
+    "units": "px",
+    "description": "Icon size"
+  },
+  "debug-log": {
+    "type": "switch",
+    "default": false,
+    "description": "Write details to the log (Looking Glass)",
+    "tooltip": "Logs which app each tray icon belongs to and when icons move. Useful for bug reports."
+  },
+  "show-all-button": {
+    "type": "button",
+    "description": "Show all icons in the panel again",
+    "callback": "on_show_all_clicked"
+  },
+  "hidden-list": {
+    "type": "generic",
+    "default": []
+  },
+  "shown-list": {
+    "type": "generic",
+    "default": []
+  },
+  "attention-rules": {
+    "type": "generic",
+    "default": {}
   }
 }
