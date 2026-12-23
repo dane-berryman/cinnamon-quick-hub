@@ -697,6 +697,13 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this.menu.connect("open-state-changed", (menu, open) =>
             this.statusButton.change_style_pseudo_class("checked", open));
         this.menuManager.addMenu(this.menu);
+        for (const key of ["popup-gap", "popup-rounded", "popup-radius"]) {
+            this.settings.bind(key, key.replace(/-/g, "_"), () => this._stylePopup());
+        }
+        // Cinnamon resets the actor style to its size limits on each open.
+        this.menu.connect("open-state-changed", (menu, open) => {
+            if (open) this._stylePopup();
+        });
 
         // Swapping a monitor leaves the old scan in place - the applet only
         // looked for displays at startup, so the sliders simply vanished and
@@ -2785,14 +2792,20 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         if (this.tray) this.tray.on_show_all_clicked();
     }
 
+    _stylePopup() {
+        const gap = this.popup_gap * global.ui_scale;
+        const radius = this.popup_rounded ? this.popup_radius : 0;
+        const actor = this.menu.actor;
+        actor.translation_y = this._orientation === St.Side.BOTTOM ? -gap : gap;
+        const limits = (actor.style || "").replace(/border-radius:[^;]+;/g, "").trim();
+        actor.set_style(limits + " border-radius: " + radius + "px;");
+    }
+
     _openQuickSettings() {
         if (this.menu.isOpen) return;
         const actor = this.menu.actor;
         actor.remove_transition("opacity");
         actor.opacity = 255;
-        // Keep the popup clear of the panel even when a pill expands.
-        const gap = 6 * global.ui_scale;
-        this.menu.actor.translation_y = this._orientation === St.Side.BOTTOM ? -gap : gap;
         this.menu.open(false);
         if (Main.wm.desktop_effects_menus && this.menu.isOpen) {
             actor.opacity = 220;

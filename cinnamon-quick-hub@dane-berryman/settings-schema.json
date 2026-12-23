@@ -21,6 +21,7 @@
       "type": "page",
       "title": "Appearance",
       "sections": [
+        "popupSection",
         "sizeSection",
         "colourSection"
       ]
@@ -206,6 +207,15 @@
         "show-week-numbers",
         "show-events",
         "clock-shortcut"
+      ]
+    },
+    "popupSection": {
+      "type": "section",
+      "title": "Quick Hub popup",
+      "keys": [
+        "popup-gap",
+        "popup-rounded",
+        "popup-radius"
       ]
     }
   },
@@ -573,5 +583,29 @@
     "default": true,
     "description": "Blink only the colon between hours and minutes",
     "dependency": "clock-blink"
+  },
+  "popup-gap": {
+    "type": "spinbutton",
+    "description": "Gap from the panel",
+    "default": 6,
+    "min": 0,
+    "max": 32,
+    "step": 1,
+    "units": "pixels"
+  },
+  "popup-rounded": {
+    "type": "switch",
+    "description": "Rounded corners",
+    "default": true
+  },
+  "popup-radius": {
+    "type": "spinbutton",
+    "description": "Corner radius",
+    "default": 12,
+    "min": 0,
+    "max": 32,
+    "step": 1,
+    "units": "pixels",
+    "dependency": "popup-rounded"
   }
 }
