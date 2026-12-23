@@ -2086,14 +2086,18 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
     _buildTileGrid() {
         const specs = this._tileSpecs();
         const gap = this.pill_spacing;
-        const grid = new St.BoxLayout({ vertical: true, style: "spacing: " + gap + "px;" });
+        // Redistribute vertical padding across the gaps without growing the grid.
+        const rows = Math.ceil(specs.length / 2);
+        const trim = rows > 1 && gap > 0 ? Math.min(2, Math.floor(gap / 4)) : 0;
+        const rowGap = trim ? gap + Math.floor(2 * trim * rows / (rows - 1)) : gap;
+        const grid = new St.BoxLayout({ vertical: true, style: "spacing: " + rowGap + "px;" });
         grid.set_x_expand(true);
 
         const tileStyle = {
             accent: this.accent,
             foreground: this.foreground,
             radius: this.pill_radius,
-            padding: this.pill_padding,
+            padding: this.pill_padding - trim,
             iconSize: this.pill_icon_size,
             bodyToggles: this.body_toggles !== false,
         };
