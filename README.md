@@ -12,7 +12,7 @@ This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.co
 
 In **Configure → Clock**, enable **Show the clock beside Quick Settings**. If you already have a Calendar applet, remove it from the panel to avoid a duplicate clock and shortcut. Click the time or press **Super+C** to open the calendar. Click the date heading to return to today.
 
-Choose system, 12-hour, 24-hour or custom formatting. Seconds and blinking colons have independent switches. The Clock page also controls the date, tooltip, week numbers, calendar events and keyboard shortcut. The month and event views use Cinnamon’s installed Calendar modules.
+Choose 12-hour or 24-hour time. Turn on **Blink the colon** to blink the separator between hours and minutes. With seconds visible, turn off **Blink only the colon between hours and minutes** to blink both separators. The Clock page also controls the date, week numbers, calendar events and keyboard shortcut. The month and event views use Cinnamon’s installed Calendar modules.
 
 ### Tray Overflow
 

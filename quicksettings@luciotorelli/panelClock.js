@@ -41,10 +41,11 @@ var PanelClock = class PanelClock {
         });
         this.savedTooltip = host._applet_tooltip_text;
         this.keys = ["enable-clock", "clock-seconds", "clock-blink", "clock-format",
-            "clock-custom", "clock-date", "clock-tooltip", "show-events", "clock-shortcut"];
+            "clock-blink-first", "clock-date", "show-events", "clock-shortcut"];
         for (const key of this.keys)
             host.settings.bindWithObject(this, key, key.replace(/-/g, "_"), () => this.refresh());
-        this.desktopId = this.desktop.connect("changed::clock-use-24h", () => this.render());
+        if (!["12", "24"].includes(this.clock_format))
+            this.clock_format = this.desktop.get_boolean("clock-use-24h") ? "24" : "12";
         this.refresh();
     }
 
@@ -65,7 +66,7 @@ var PanelClock = class PanelClock {
 
     tick() {
         this.render();
-        const interval = this.clock_blink ? 500 : this.clock_seconds || this.hover || this.clock_format === "custom" ? 1000 : 60000;
+        const interval = this.clock_blink ? 500 : this.clock_seconds || this.hover ? 1000 : 60000;
         this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, interval - Date.now() % interval, () => {
             this.timer = 0;
             this.tick();
@@ -75,17 +76,15 @@ var PanelClock = class PanelClock {
 
     render() {
         const now = GLib.DateTime.new_now_local();
-        const use24 = this.clock_format === "24" ||
-            (this.clock_format === "system" && this.desktop.get_boolean("clock-use-24h"));
-        let format = this.clock_format === "custom" ? this.clock_custom :
-            (use24 ? "%H:%M" : "%l:%M %p");
-        if (this.clock_seconds && !/%[STX]/.test(format)) format = format.replace("%M", "%M:%S");
-        const text = (now.format((this.clock_date ? "%a %e %b  " : "") + format) || now.format("%H:%M")).trim();
-        // Transparent punctuation preserves its exact advance, including on proportional fonts.
-        const escaped = GLib.markup_escape_text(text, -1);
+        const use24 = this.clock_format === "24";
+        const time = (use24 ? "%H:%M" : "%l:%M") + (this.clock_seconds ? ":%S" : "") + (use24 ? "" : " %p");
+        const escaped = GLib.markup_escape_text(now.format(time).trim(), -1);
+        const date = this.clock_date ? GLib.markup_escape_text(now.format("%a %e %b  "), -1) : "";
+        // Transparent punctuation keeps the digits stationary during the blink.
         const blink = this.clock_blink && now.get_microsecond() >= 500000;
-        this.label.clutter_text.set_markup(blink ? escaped.replace(/:/g, '<span alpha="1">:</span>') : escaped);
-        if (this.hover) this.host.set_applet_tooltip(now.format(this.clock_tooltip) || now.format("%A, %B %e"));
+        const separators = this.clock_blink_first ? /:/ : /:/g;
+        this.label.clutter_text.set_markup(date + (blink ? escaped.replace(separators, '<span alpha="1">:</span>') : escaped));
+        if (this.hover) this.host.set_applet_tooltip(now.format("%A, %B %e, " + (use24 ? "%H:%M:%S" : "%l:%M:%S %p")));
         if (this.today) this.today.label = now.format("%A, %e %B %Y");
     }
 
@@ -153,7 +152,6 @@ var PanelClock = class PanelClock {
         this.disposed = true;
         if (this.timer) GLib.source_remove(this.timer);
         Main.keybindingManager.removeXletHotKey(this.host, "quick-calendar");
-        this.desktop.disconnect(this.desktopId);
         for (const key of this.keys) this.host.settings.unbindWithObject(this, key);
         if (this.calendar) this.host.settings.unbindWithObject(this.calendar, "show-week-numbers");
         if (this.menu) this.menu.destroy();

@@ -193,11 +193,10 @@
       "keys": [
         "enable-clock",
         "clock-format",
-        "clock-custom",
         "clock-seconds",
         "clock-blink",
-        "clock-date",
-        "clock-tooltip"
+        "clock-blink-first",
+        "clock-date"
       ]
     },
     "clockCalendar": {
@@ -532,13 +531,11 @@
   },
   "clock-format": {
     "type": "combobox",
-    "default": "system",
+    "default": "24",
     "description": "Time format",
     "options": {
-      "Follow system": "system",
-      "24-hour": "24",
       "12-hour": "12",
-      "Custom": "custom"
+      "24-hour": "24"
     }
   },
   "clock-seconds": {
@@ -556,12 +553,6 @@
     "default": false,
     "description": "Show day and date"
   },
-  "clock-tooltip": {
-    "type": "entry",
-    "default": "%A, %B %e, %H:%M:%S",
-    "description": "Date and time tooltip",
-    "tooltip": "Use strftime codes such as %A for weekday and %H:%M for time"
-  },
   "show-week-numbers": {
     "type": "switch",
     "default": false,
@@ -577,10 +568,10 @@
     "default": "<Super>c",
     "description": "Open calendar"
   },
-  "clock-custom": {
-    "type": "entry",
-    "default": "%H:%M",
-    "description": "Custom time format",
-    "tooltip": "In Custom mode use strftime codes. For example, %H:%M or %I:%M %p."
+  "clock-blink-first": {
+    "type": "switch",
+    "default": true,
+    "description": "Blink only the colon between hours and minutes",
+    "dependency": "clock-blink"
   }
 }
