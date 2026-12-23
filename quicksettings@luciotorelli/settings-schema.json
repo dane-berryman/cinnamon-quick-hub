@@ -212,7 +212,7 @@
     "type": "switch",
     "default": true,
     "description": "Power Mode",
-    "tooltip": "Power profile, via power-profiles-daemon. Reads as on while Performance is selected"
+    "tooltip": "Choose Battery Saver, Optimised or Performance using TuneD or power-profiles-daemon"
   },
   "show-fan": {
     "type": "switch",

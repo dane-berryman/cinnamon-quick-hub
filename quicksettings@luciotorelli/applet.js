@@ -1220,7 +1220,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         if (this.prefetch_panels === false) {
             return;
         }
-        ["wired", "wifi", "vpn", "power", "fan", "audio", "bluetooth"].forEach((key, i) => {
+        ["wired", "wifi", "vpn", "fan", "audio", "bluetooth"].forEach((key, i) => {
             GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 50 * i, () => {
                 if (this.menu.isOpen) {
                     this._fetchPanel(key, (rows) => {
@@ -1637,6 +1637,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         // load in progressively, so there is deliberately no re-fetch on open.
         // Freshness comes from the prefetch on open and from _invalidatePanel
         // after an action.
+        if (key === "power") panel._powerList = list;
         this._renderRows(list, this.panelCache[key] || []);
 
         // Note: no _animateIn here. It needs the panel parented and needs to
@@ -1717,44 +1718,70 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         );
     }
 
-    /**
-     * Builds the Power Mode panel's rows from power-profiles-daemon.
-     *
-     * @param {Function} cb - Receives row descriptors.
-     * @private
-     */
-    _fetchPower(cb) {
-        this._runAll(["powerprofilesctl list"], ([out]) => {
-            const rows = [];
-            // Lines look like "  balanced:" or "* power-saver:" for the active
-            // one; the indented driver lines below each are ignored.
-            String(out).split("\n").forEach((line) => {
-                const m = line.match(/^(\*?)\s*([a-z-]+):\s*$/);
-                if (!m) {
-                    return;
+    // Both tuned-ppd and power-profiles-daemon implement this interface.
+    _fetchPower(cb, legacy = false) {
+        const service = legacy ? "net.hadess.PowerProfiles" : "org.freedesktop.UPower.PowerProfiles";
+        const path = "/" + service.replace(/\./g, "/");
+        const labels = {
+            "power-saver": _("Battery Saver"),
+            balanced: _("Optimised"),
+            performance: _("Performance"),
+        };
+        Gio.DBus.system.call(service, path, "org.freedesktop.DBus.Properties",
+            "GetAll", new GLib.Variant("(s)", [service]), null,
+            Gio.DBusCallFlags.NONE, 4000, null, (bus, result) => {
+                if (this._removed) return;
+                let current, available;
+                try {
+                    const [props] = bus.call_finish(result).deep_unpack();
+                    current = props.ActiveProfile.deep_unpack();
+                    available = props.Profiles.deep_unpack().map(p => p.Profile.deep_unpack());
+                } catch (error) {
+                    if (!legacy) return this._fetchPower(cb, true);
+                    available = [];
                 }
-                const name = m[2];
-                const active = m[1] === "*";
-                rows.push({
+                const tile = this.tiles.power;
+                if (tile) {
+                    tile.setSubtitle(labels[current] || _("Unavailable"));
+                    tile.setActive(current === "performance");
+                    tile.setIcon("power-profile-" + (current || "balanced") + "-symbolic");
+                }
+                const rows = Object.keys(labels).filter(id => available.includes(id)).map(id => ({
                     kind: "row",
-                    icon: "power-profile-" + name + "-symbolic",
-                    label: titleCase(name),
-                    action: active ? _("Active") : _("Select"),
+                    icon: "power-profile-" + id + "-symbolic",
+                    label: labels[id],
+                    action: id === current ? _("Active") : _("Select"),
                     run: () => {
-                        if (active) {
-                            return;
-                        }
-                        GLib.spawn_command_line_async(
-                            "powerprofilesctl set " + GLib.shell_quote(name)
-                        );
-                        this._invalidatePanel("power");
+                        if (id !== current) this._setPower(service, path, id);
                     },
-                });
+                }));
+                cb(rows.length ? rows : [{ kind: "note", text: _("No power profiles available") }]);
             });
-            if (!rows.length) {
-                rows.push({ kind: "note", text: _("No power profiles available") });
+    }
+
+    _setPower(service, path, id) {
+        if (this._changingPower) return;
+        this._changingPower = true;
+        Gio.DBus.system.call(service, path, "org.freedesktop.DBus.Properties", "Set",
+            new GLib.Variant("(ssv)", [service, "ActiveProfile", new GLib.Variant("s", id)]),
+            null, Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, 15000, null, (bus, result) => {
+                this._changingPower = false;
+                if (this._removed) return;
+                try {
+                    bus.call_finish(result);
+                } catch (error) {
+                    Main.notifyError(_("Could not change power mode"), error.message);
+                }
+                this._refreshPower();
+            });
+    }
+
+    _refreshPower() {
+        this._fetchPower(rows => {
+            this.panelCache.power = rows;
+            if (this.expandedKey === "power" && this.panelActor && this.panelActor._powerList) {
+                this._renderRows(this.panelActor._powerList, rows);
             }
-            cb(rows);
         });
     }
 
@@ -2691,17 +2718,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             });
         }
 
-        if (tile("power")) {
-            Util.spawnCommandLineAsyncIO("powerprofilesctl get", (out) => {
-                const name = String(out).trim();
-                if (tile("power") && name) {
-                    tile("power").setSubtitle(titleCase(name));
-                    tile("power").setIcon("power-profile-" + name + "-symbolic");
-                    // Performance is the one profile worth flagging at a glance.
-                    tile("power").setActive(name === "performance");
-                }
-            });
-        }
+        if (tile("power")) this._refreshPower();
 
         if (tile("fan")) {
             this._runAll(
