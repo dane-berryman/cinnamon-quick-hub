@@ -2790,6 +2790,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         const actor = this.menu.actor;
         actor.remove_transition("opacity");
         actor.opacity = 255;
+        // Keep the popup clear of the panel even when a pill expands.
+        const gap = 6 * global.ui_scale;
+        this.menu.actor.translation_y = this._orientation === St.Side.BOTTOM ? -gap : gap;
         this.menu.open(false);
         if (Main.wm.desktop_effects_menus && this.menu.isOpen) {
             actor.opacity = 220;
