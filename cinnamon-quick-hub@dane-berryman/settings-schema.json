@@ -502,10 +502,10 @@
     "tooltip": "Logs which app each tray icon belongs to and when icons move. Useful for bug reports."
   },
   "manage-tray-icons": {
-    "type": "button",
-    "description": "Icons shown in the panel",
-    "dependency": "enable-tray",
-    "callback": "on_manage_tray_icons"
+    "type": "custom",
+    "file": "traySettings.py",
+    "widget": "TraySettings",
+    "dependency": "enable-tray"
   },
   "show-all-button": {
     "type": "button",

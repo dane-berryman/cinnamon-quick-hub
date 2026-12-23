@@ -18,7 +18,7 @@ Choose 12-hour or 24-hour time. Turn on **Blink the colon** to blink the separat
 
 Right-click Cinnamon Quick Hub, choose **Configure → Tray Overflow** and turn on **Show the system tray in Cinnamon Quick Hub**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.
 
-Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. In **Configure → Tray Overflow**, choose **Icons shown in the panel** to pin or hide individual apps. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
+Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. In **Configure → Tray Overflow**, use the switches under **Icons shown in the panel** to pin or hide individual apps directly on the page. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
 
 The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet. The [tray module](cinnamon-quick-hub@dane-berryman/tray.js) and its tray settings are licensed under [GPL-2.0-or-later](cinnamon-quick-hub@dane-berryman/COPYING.tray).
 

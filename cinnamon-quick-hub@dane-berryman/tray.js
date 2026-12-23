@@ -353,57 +353,6 @@ async function buildTrayProgramMap() {
 
 
 /* ------------------------------------------------------------------------
- * Menu items that don't depend on the theme's switch images (some themes
- * draw "on" and "off" alike) and keep the menu open when clicked.
- * ---------------------------------------------------------------------- */
-
-class ToggleItem extends PopupMenu.PopupBaseMenuItem {
-    _init(text, state, onText, offText) {
-        super._init.call(this, {});
-        this._onText = onText;
-        this._offText = offText;
-
-        this.label = new St.Label({ text: text, y_align: Clutter.ActorAlign.CENTER });
-        this.addActor(this.label);
-        this.actor.label_actor = this.label;
-
-        this._statusLabel = new St.Label({ text: "", style_class: "popup-inactive-menu-item", y_align: Clutter.ActorAlign.CENTER });
-        this.addActor(this._statusLabel);
-
-        this._stateLabel = new St.Label({ y_align: Clutter.ActorAlign.CENTER });
-        let bin = new St.Bin({ x_align: St.Align.END, child: this._stateLabel });
-        this.addActor(bin, { expand: true, span: -1, align: St.Align.END });
-
-        this.setToggleState(state);
-    }
-
-    setStatus(text) {
-        this._statusLabel.set_text(text ? "  " + text : "");
-    }
-
-    setToggleState(state) {
-        this.state = state;
-        this._stateLabel.set_text(state ? "● " + this._onText : "○ " + this._offText);
-        this._stateLabel.set_style(state
-            ? "font-weight: bold; color: #43a047; padding-left: 12px;"
-            : "color: #8a8a8a; padding-left: 12px;");
-    }
-
-    activate(event) {
-        this.setToggleState(!this.state);
-        this.emit("toggled", this.state);
-        super.activate(event, true);   // true = keep the menu open
-    }
-}
-
-class ActionItem extends PopupMenu.PopupMenuItem {
-    activate(event) {
-        super.activate(event, true);   // keep the menu open
-    }
-}
-
-
-/* ------------------------------------------------------------------------
  * Screen recording indicator (as in the stock tray applet)
  * ---------------------------------------------------------------------- */
 
@@ -785,7 +734,7 @@ var TrayOverflow = class TrayOverflow {
         try {
             this.signals.connect(Cinnamon.AppSystem.get_default(), "installed-changed", () => {
                 this._appNames.invalidate();
-                this._refreshOpenLists();
+                this._notifySettings();
             });
         } catch (e) { /* ignore */ }
     }
@@ -1136,7 +1085,7 @@ var TrayOverflow = class TrayOverflow {
     _afterPlacementChange() {
         this._sortPanel();
         this._layoutGrid();
-        this._refreshOpenLists();
+        this._notifySettings();
     }
 
     _sortFunc(a, b) {
@@ -1232,7 +1181,7 @@ var TrayOverflow = class TrayOverflow {
     /* ---------- open on hover, close when the pointer leaves ---------- */
 
     _onChevronEnter() {
-        if (!this.openOnHover || this.editor.isOpen || this.menu.isOpen || global.settings.get_boolean("panel-edit-mode")) return;
+        if (!this.openOnHover || this.menu.isOpen || global.settings.get_boolean("panel-edit-mode")) return;
         this._cancelHoverOpen();
         this._hoverId = Mainloop.timeout_add(Math.max(1, this.hoverDelay || 0), () => {
             this._hoverId = 0;
@@ -1345,7 +1294,7 @@ var TrayOverflow = class TrayOverflow {
             this._setPopped(id, false);
         }
         this._evaluateId(id);
-        this._refreshOpenLists();
+        this._notifySettings();
     }
 
     _markCurrent(id, kind) { // kind: "normal" | "ignore"
@@ -1369,7 +1318,7 @@ var TrayOverflow = class TrayOverflow {
         this._cancelAttnTimer(id);
         this._setPopped(id, false);
         this._saveRule(id, this._freshRule(id, await this._currentSig(id)));
-        this._refreshOpenLists();
+        this._notifySettings();
     }
 
     _evaluateId(id) {
@@ -1612,21 +1561,20 @@ var TrayOverflow = class TrayOverflow {
             this.noticeItem.actor.visible = this._stockTrayRunning();
         });
 
-        // The settings button opens a separate editor, leaving the grid icon-only.
-        this.editor = new Applet.AppletPopupMenu(this, this.orientation);
-        this.menuManager.addMenu(this.editor);
         this._layoutGrid();
-    }
-
-    openEditor() {
-        if (this.editor.isOpen) {
-            this.editor.close(false);
-            return;
-        }
-        this._cancelHoverOpen();
-        this.menu.close(false);
-        this._fillManageMenu(this.editor);
-        this.editor.open(false);
+        // Cinnamon settings runs in a separate process. Only expose known
+        // tray IDs and fixed actions, never commands or tooltip contents.
+        this.bridge = Gio.DBusExportedObject.wrapJSObject(`
+            <node><interface name="org.Cinnamon.QuickHub.Tray">
+            <method name="List"><arg type="a(ssbbbb)" direction="out"/></method>
+            <method name="Change"><arg type="s" direction="in"/><arg type="s" direction="in"/>
+            <arg type="a(ssbbbb)" direction="out"/></method>
+            <signal name="Changed"/></interface></node>`, {
+                List: () => this._rows(),
+                Change: (id, action) => this._change(id, action),
+            });
+        this.bridge.export(Gio.DBus.session, "/org/Cinnamon/QuickHub/Tray");
+        this._notifySettings();
     }
 
     _stockTrayRunning() {
@@ -1638,25 +1586,37 @@ var TrayOverflow = class TrayOverflow {
     }
 
 
-    _refreshOpenLists() {
-        if (this.editor.isOpen) this._refillLater(this.editor, null);
+    _notifySettings() {
+        if (this.bridge && !this._removed) this.bridge.emit_signal("Changed", null);
     }
 
-    _refillLater(subMenu, focusKey) {
-        // Rebuild after the click has finished. The clicked item is about to
-        // be destroyed; if it still had key focus, Cinnamon would treat that
-        // as "focus left the menu" and close it - so park focus first.
-        if (this._refillIds && this._refillIds.has(subMenu)) return;
-        if (!this._refillIds) this._refillIds = new Map();
+    _rows() {
+        return this._knownEntries().map(e => [e.id, e.label, e.running,
+            this._isHidden(e.id), !!this._getRule(e.id), this._popped.has(e.id)]);
+    }
 
-        let id = Mainloop.idle_add(() => {
-            this._refillIds.delete(subMenu);
-            if (!subMenu.isOpen) return GLib.SOURCE_REMOVE;
-            if (subMenu.sourceActor) subMenu.sourceActor.grab_key_focus();
-            this._fillManageMenu(subMenu, focusKey);
-            return GLib.SOURCE_REMOVE;
-        });
-        this._refillIds.set(subMenu, id);
+    _change(id, action) {
+        const entries = this._knownEntries();
+        const entry = entries.find(e => e.id === id);
+        if (action === "hide-all") {
+            const hidden = [...new Set([...this._getList("hidden-list"), ...entries.map(e => e.id)])];
+            this.settings.setValue("hidden-list", hidden);
+            this.settings.setValue("shown-list", this._getList("shown-list").filter(n => !hidden.includes(n)));
+            this._popped.clear();
+            this._placeAll();
+        } else if (action === "forget-all" || (action === "forget" && entry && !entry.running)) {
+            for (const e of entries) {
+                if (!e.running && (action === "forget-all" || e.id === id)) this._forgetId(e.id);
+            }
+            this._placeAll();
+        } else if (entry) {
+            if (action === "pin" || action === "hide") this._setHidden(id, action === "hide");
+            else if (action === "watch" || action === "unwatch")
+                this._setRuleEnabled(id, action === "watch").catch(e => global.logError(e));
+            else if (action === "relearn") this._relearn(id).catch(e => global.logError(e));
+            else if (action === "normal" || action === "ignore") this._markCurrent(id, action);
+        }
+        return this._rows();
     }
 
     _knownEntries() {
@@ -1665,11 +1625,7 @@ var TrayOverflow = class TrayOverflow {
         for (let e of Object.values(this.entries)) {
             if (!e.settled || this._ignoredByOtherApplet(e)) continue;
             let name = this._displayName(e.id);
-            let tip = plainText(e.proxy.tooltip_text);
             let label = name;
-            if (tip && !name.toLowerCase().includes(tip.toLowerCase()) && !tip.toLowerCase().includes(name.toLowerCase())) {
-                label += " — " + tip;
-            }
             byId[e.id] = { id: e.id, label: truncate(label, 55), running: true };
         }
 
@@ -1684,108 +1640,6 @@ var TrayOverflow = class TrayOverflow {
         return Object.values(byId).sort((a, b) => GLib.utf8_collate(a.label.toLowerCase(), b.label.toLowerCase()));
     }
 
-    _addAppOptions(subMenu, e, mainItem, items) {
-        let rule = this._getRule(e.id);
-        let popped = this._popped.has(e.id);
-        if (popped) mainItem.setStatus(_("icon changed"));
-
-        let action = (text, key, fn) => {
-            let it = new ActionItem("      ↳ " + text);
-            it.connect("activate", () => {
-                fn();
-                this._refillLater(subMenu, e.id + key);
-            });
-            subMenu.addMenuItem(it);
-            items[e.id + key] = it;
-        };
-
-        if (!e.running) {
-            action(_("Forget this app (remove from the list)"), "#forget", () => this._forgetId(e.id));
-            if (!rule) return;      // keep the list short for apps that aren't running
-        }
-
-        let sw = new ToggleItem("      ↳ " + _("Show in panel when its icon changes"), !!rule, _("On"), _("Off"));
-        sw.connect("toggled", (it, state) => {
-            this._setRuleEnabled(e.id, state).catch(err => global.logError("Tray Overflow: " + err));
-            this._refillLater(subMenu, e.id + "#rule");
-        });
-        subMenu.addMenuItem(sw);
-        items[e.id + "#rule"] = sw;
-
-        if (!rule) return;
-
-        if (popped) {
-            action(_("This look is normal (hide it again)"), "#normal", () => this._markCurrent(e.id, "normal"));
-            action(_("Ignore this look (in-between state)"), "#ignore", () => this._markCurrent(e.id, "ignore"));
-        } else if (e.running) {
-            action(_("Re-learn: current look is normal"), "#relearn",
-                   () => this._relearn(e.id).catch(err => global.logError("Tray Overflow: " + err)));
-        }
-    }
-
-    _fillManageMenu(subMenu, focusKey) {
-        subMenu.removeAll();
-        const done = new PopupMenu.PopupMenuItem(_("Done"));
-        done.connect("activate", () => subMenu.close(false));
-        subMenu.addMenuItem(done);
-        subMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        let items = {};
-
-        let entries = this._knownEntries();
-        if (entries.length === 0) {
-            subMenu.addMenuItem(new PopupMenu.PopupMenuItem(_("No tray icons found"), { reactive: false }));
-            return;
-        }
-
-        for (let e of entries) {
-            let item = new ToggleItem(e.label, !this._isHidden(e.id), _("Panel"), _("Hidden"));
-            if (!e.running) item.setStatus(_("not running"));
-            item.connect("toggled", (it, state) => {
-                this._setHidden(e.id, !state);
-                this._refillLater(subMenu, e.id);
-            });
-            subMenu.addMenuItem(item);
-            items[e.id] = item;
-
-            if (this._isHidden(e.id)) this._addAppOptions(subMenu, e, item, items);
-        }
-
-        subMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        let addAction = (text, key, fn) => {
-            let it = new ActionItem(text);
-            it.connect("activate", () => {
-                fn();
-                this._refillLater(subMenu, key);
-            });
-            subMenu.addMenuItem(it);
-            items[key] = it;
-        };
-
-        addAction(_("Show all in panel"), "#showall", () => this.on_show_all_clicked());
-
-        if (entries.some(e => !e.running)) {
-            addAction(_("Forget all apps that aren't running"), "#forgetall", () => {
-                for (let e of entries) {
-                    if (!e.running) this._forgetId(e.id);
-                }
-                this._placeAll();
-            });
-        }
-
-        addAction(_("Hide all in overflow"), "#hideall", () => {
-            let hiddenList = this._getList("hidden-list");
-            for (let e of entries) {
-                if (!hiddenList.includes(e.id)) hiddenList.push(e.id);
-            }
-            this.settings.setValue("hidden-list", hiddenList);
-            this.settings.setValue("shown-list", this._getList("shown-list").filter(n => !hiddenList.includes(n)));
-            this._placeAll();
-        });
-
-        if (focusKey && items[focusKey]) items[focusKey].actor.grab_key_focus();
-    }
-
     /* ---------- lifecycle ---------- */
 
     on_orientation_changed(orientation) {
@@ -1795,12 +1649,11 @@ var TrayOverflow = class TrayOverflow {
         this.manager_container.vertical = vertical;
         this.manager_container.style = vertical ? VERTICAL_STYLE : HORIZONTAL_STYLE;
         this.menu.setArrowSide(orientation);
-        this.editor.setArrowSide(orientation);
         this._refreshIcons();
     }
 
     destroy() {
-        this.editor.close(false);
+        this.bridge.unexport();
         this.menu.close(false);
         this._removed = true;
         this._cancelHoverOpen();
@@ -1812,10 +1665,6 @@ var TrayOverflow = class TrayOverflow {
             if (id) Mainloop.source_remove(id);
         }
         this._resolveId = this._layoutId = this._scaleId = 0;
-        if (this._refillIds) {
-            for (let id of this._refillIds.values()) Mainloop.source_remove(id);
-            this._refillIds.clear();
-        }
         for (let id of Object.keys(this._attnTimers)) this._cancelAttnTimer(id);
 
         for (let entry of Object.values(this.entries)) this._destroyEntry(entry);
@@ -1828,7 +1677,6 @@ var TrayOverflow = class TrayOverflow {
         this._chevronTooltip.destroy();
         this.monitor = null;
         for (const key of this.boundKeys) this.settings.unbindWithObject(this, key);
-        this.editor.destroy();
         this.menu.destroy();
         this.manager_container.destroy();
     }
