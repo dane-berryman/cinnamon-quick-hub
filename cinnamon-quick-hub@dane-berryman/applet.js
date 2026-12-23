@@ -700,6 +700,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         for (const key of ["popup-gap", "popup-rounded", "popup-radius"]) {
             this.settings.bind(key, key.replace(/-/g, "_"), () => this._stylePopup());
         }
+        this.menu.actor.connect("notify::allocation", () => this._syncRightGap());
         // Cinnamon resets the actor style to its size limits on each open.
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) this._stylePopup();
@@ -2792,7 +2793,17 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         if (this.tray) this.tray.on_show_all_clicked();
     }
 
+    _syncRightGap() {
+        if (!this.menu.isOpen || !this.statusButton.get_stage()) return;
+        const actor = this.menu.actor;
+        const monitor = Main.layoutManager.findMonitorForActor(this.statusButton);
+        const limit = monitor.x + monitor.width - this.popup_gap * global.ui_scale;
+        // Only shift a menu that would intrude into the right margin.
+        actor.translation_x = Math.min(0, limit - actor.x - actor.width);
+    }
+
     _stylePopup() {
+        this._syncRightGap();
         const gap = this.popup_gap * global.ui_scale;
         const radius = this.popup_rounded ? this.popup_radius : 0;
         const actor = this.menu.actor;
