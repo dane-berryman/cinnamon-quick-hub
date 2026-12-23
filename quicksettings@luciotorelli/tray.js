@@ -754,7 +754,7 @@ var TrayOverflow = class TrayOverflow {
         this._chevron.add_actor(this._chevronCount);
         this._chevron.connect("enter-event", () => this._onChevronEnter());
         this._chevron.connect("leave-event", () => this._cancelHoverOpen());
-        this._chevronTooltip = new Tooltips.Tooltip(this._chevron, "");
+        this._chevronTooltip = new Tooltips.PanelItemTooltip({ actor: this._chevron }, "", orientation);
         this.manager_container.add_actor(this._chevron);
         this._setChevronIcon();
 
@@ -1781,6 +1781,7 @@ var TrayOverflow = class TrayOverflow {
     /* ---------- lifecycle ---------- */
 
     on_orientation_changed(orientation) {
+        this._chevronTooltip.orientation = orientation;
         this.orientation = orientation;
         let vertical = orientation == St.Side.LEFT || orientation == St.Side.RIGHT;
         this.manager_container.vertical = vertical;
