@@ -8,6 +8,12 @@ This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.co
 
 ## What’s new in this fork
 
+### Panel clock and calendar
+
+In **Configure → Clock**, enable **Show the clock beside Quick Settings**. If you already have a Calendar applet, remove it from the panel to avoid a duplicate clock and shortcut. Click the time or press **Super+C** to open the calendar. Click the date heading to return to today.
+
+Choose system, 12-hour, 24-hour or custom formatting. Seconds and blinking colons have independent switches. The Clock page also controls the date, tooltip, week numbers, calendar events and keyboard shortcut. The month and event views use Cinnamon’s installed Calendar modules.
+
 ### Tray Overflow
 
 Right-click Quick Settings, choose **Configure → Tray Overflow** and turn on **Show the system tray in Quick Settings**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.

@@ -739,6 +739,9 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         this.updateStatus();
         this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
         this._syncTray();
+        const ext = imports.ui.extension.getCurrentExtension && imports.ui.extension.getCurrentExtension();
+        const clockModule = ext ? ext.imports.panelClock : require("./panelClock");
+        this.panelClock = new clockModule.PanelClock(this);
 
         // The popup only refreshes when it opens; the panel readout has to
         // keep up on its own.
@@ -2799,6 +2802,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
      */
     on_applet_removed_from_panel() {
         this._removed = true;
+        if (this.panelClock) this.panelClock.destroy();
         if (this.tray) {
             this.tray.destroy();
             this.tray = null;

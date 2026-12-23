@@ -6,7 +6,8 @@
       "appearancePage",
       "slidersPage",
       "behaviourPage",
-      "trayPage"
+      "trayPage",
+      "clockPage"
     ],
     "pillsPage": {
       "type": "page",
@@ -176,6 +177,36 @@
       "title": "Reset",
       "keys": [
         "show-all-button"
+      ]
+    },
+    "clockPage": {
+      "type": "page",
+      "title": "Clock",
+      "sections": [
+        "clockDisplay",
+        "clockCalendar"
+      ]
+    },
+    "clockDisplay": {
+      "type": "section",
+      "title": "Panel clock",
+      "keys": [
+        "enable-clock",
+        "clock-format",
+        "clock-custom",
+        "clock-seconds",
+        "clock-blink",
+        "clock-date",
+        "clock-tooltip"
+      ]
+    },
+    "clockCalendar": {
+      "type": "section",
+      "title": "Calendar",
+      "keys": [
+        "show-week-numbers",
+        "show-events",
+        "clock-shortcut"
       ]
     }
   },
@@ -493,5 +524,63 @@
   "attention-rules": {
     "type": "generic",
     "default": {}
+  },
+  "enable-clock": {
+    "type": "switch",
+    "default": false,
+    "description": "Show the clock beside Quick Settings"
+  },
+  "clock-format": {
+    "type": "combobox",
+    "default": "system",
+    "description": "Time format",
+    "options": {
+      "Follow system": "system",
+      "24-hour": "24",
+      "12-hour": "12",
+      "Custom": "custom"
+    }
+  },
+  "clock-seconds": {
+    "type": "switch",
+    "default": false,
+    "description": "Show seconds"
+  },
+  "clock-blink": {
+    "type": "switch",
+    "default": false,
+    "description": "Blink the colon"
+  },
+  "clock-date": {
+    "type": "switch",
+    "default": false,
+    "description": "Show day and date"
+  },
+  "clock-tooltip": {
+    "type": "entry",
+    "default": "%A, %B %e, %H:%M:%S",
+    "description": "Date and time tooltip",
+    "tooltip": "Use strftime codes such as %A for weekday and %H:%M for time"
+  },
+  "show-week-numbers": {
+    "type": "switch",
+    "default": false,
+    "description": "Show week numbers"
+  },
+  "show-events": {
+    "type": "switch",
+    "default": false,
+    "description": "Show calendar events"
+  },
+  "clock-shortcut": {
+    "type": "keybinding",
+    "default": "<Super>c",
+    "description": "Open calendar"
+  },
+  "clock-custom": {
+    "type": "entry",
+    "default": "%H:%M",
+    "description": "Custom time format",
+    "tooltip": "In Custom mode use strftime codes. For example, %H:%M or %I:%M %p."
   }
 }
