@@ -44,7 +44,7 @@ The applet skips external monitor detection when `ddcutil` is missing. Volume an
 With Git installed, run these commands as your regular user.
 
 ```bash
-git clone https://github.com/dane-berryman/quicksettings-cinnamon.git cinnamon-quick-hub
+git clone https://github.com/dane-berryman/cinnamon-quick-hub.git
 cd cinnamon-quick-hub
 mkdir -p ~/.local/share/cinnamon/applets
 cp -R cinnamon-quick-hub@dane-berryman ~/.local/share/cinnamon/applets/
