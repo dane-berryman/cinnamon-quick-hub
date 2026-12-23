@@ -475,11 +475,11 @@ class RecorderIcon {
  * ---------------------------------------------------------------------- */
 
 class TrayIcon {
-    constructor(applet, entry) {
+    constructor(applet, entry, inOverflow) {
         this.applet = applet;
         this.entry = entry;
         this.proxy = entry.proxy;
-        this.inOverflow = false;
+        this.inOverflow = inOverflow;
         this._timers = new Set();
         this._loaderHandle = null;
 
@@ -575,8 +575,8 @@ class TrayIcon {
             const pixels = this.inOverflow ? size * global.ui_scale : size;
             this._loaderHandle = St.TextureCache.get_default().load_image_from_file_async(
                 iconName,
-                // In a horizontal panel the image may be wider than tall.
-                (this.actor.vertical || this.inOverflow) ? pixels : -1,
+                // Bound both dimensions even while the panel is being allocated.
+                pixels,
                 pixels,
                 (cache, handle, actor) => {
                     if (handle !== this._loaderHandle) return;   // a newer icon is on its way
@@ -1116,7 +1116,7 @@ var TrayOverflow = class TrayOverflow {
             return;
         }
 
-        if (!entry.icon) entry.icon = new TrayIcon(this, entry);
+        if (!entry.icon) entry.icon = new TrayIcon(this, entry, where === "overflow");
         let actor = entry.icon.actor;
         let target = where === "panel" ? this.manager_container : this.grid;
         let parent = actor.get_parent();
@@ -1296,7 +1296,7 @@ var TrayOverflow = class TrayOverflow {
 
     _onScaleChanged() {
         if (this._scaleId) Mainloop.source_remove(this._scaleId);
-        this._scaleId = Mainloop.timeout_add(1500, () => {
+        this._scaleId = Mainloop.idle_add(() => {
             this._scaleId = 0;
             this._refreshIcons();
             return GLib.SOURCE_REMOVE;

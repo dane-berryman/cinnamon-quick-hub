@@ -2445,10 +2445,23 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         Util.spawnCommandLineAsync(command, refresh, refresh);
     }
 
-    _refreshRadios() {
+    // During login the panel can exist before its zone sizes are ready.
+    getPanelIconSize(type = St.IconType.FULLCOLOR) {
+        const size = super.getPanelIconSize(type);
+        const fallback = type === St.IconType.SYMBOLIC ? 16 : 24;
+        const height = this.panel ? Math.floor(this._panelHeight / (global.ui_scale || 1)) : 0;
+        const limit = height > 0 ? height : fallback;
+        return Number.isFinite(size) && size > 0 && size <= limit ? size : Math.min(fallback, limit);
+    }
+
+    _syncPanelSizes() {
         const size = this.getPanelIconSize(St.IconType.SYMBOLIC);
-        this.wifiIcon.set_icon_size(size);
-        this.bluetoothIcon.set_icon_size(size);
+        for (const icon of [this.wifiIcon, this.bluetoothIcon, this._applet_icon]) {
+            if (icon) icon.set_icon_size(size);
+        }
+    }
+
+    _refreshRadios() {
         Util.spawnCommandLineAsyncIO("nmcli radio wifi", (out) => {
             if (this._removed) return;
             const on = String(out).trim() === "enabled";
@@ -2802,6 +2815,10 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     on_applet_removed_from_panel() {
         this._removed = true;
+        if (this._sizeSignals) {
+            for (const [source, id] of this._sizeSignals) source.disconnect(id);
+            this._sizeSignals = null;
+        }
         if (this.panelClock) this.panelClock.destroy();
         if (this.tray) {
             this.tray.destroy();
@@ -2825,6 +2842,12 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      * Handles the applet being added to the panel, initializing monitor detection.
      */
     on_applet_added_to_panel() {
+        if (!this._sizeSignals) {
+            this._sizeSignals = [[this.panel, "icon-size-changed"], [this.panel, "size-changed"],
+                [global, "scale-changed"], [this.actor, "notify::mapped"]].map(([source, signal]) =>
+                [source, source.connect(signal, () => this._syncPanelSizes())]);
+        }
+        this._syncPanelSizes();
         if (!this.detecting) {
             this.updateMonitors();
         }
