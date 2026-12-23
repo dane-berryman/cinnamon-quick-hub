@@ -1034,7 +1034,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
             const infoOSD = new ModalDialog.InfoOSD("Detecting displays...");
             infoOSD.show();
             this.updateMonitors(false).then(
-                () => this.menu.open(true),
+                () => this._openQuickSettings(),
                 (e) => global.logError("Error: " + e)
             ).then(() => infoOSD.destroy());
         });
@@ -2769,9 +2769,25 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         if (this.tray) this.tray.on_show_all_clicked();
     }
 
+    _openQuickSettings() {
+        if (this.menu.isOpen) return;
+        const actor = this.menu.actor;
+        actor.remove_transition("opacity");
+        actor.opacity = 255;
+        this.menu.open(false);
+        if (Main.wm.desktop_effects_menus && this.menu.isOpen) {
+            actor.opacity = 220;
+            actor.ease({ opacity: 255, duration: 65, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+        }
+    }
+
     on_applet_clicked() {
+        if (this.menu.isOpen) {
+            this.menu.close(true);
+            return;
+        }
         this.updateStatus();
-        this.menu.toggle();
+        this._openQuickSettings();
     }
 
     /**
