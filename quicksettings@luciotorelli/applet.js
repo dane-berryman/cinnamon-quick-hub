@@ -2765,6 +2765,10 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         }
     }
 
+    on_manage_tray_icons() {
+        if (this.tray) this.tray.openEditor();
+    }
+
     on_show_all_clicked() {
         if (this.tray) this.tray.on_show_all_clicked();
     }

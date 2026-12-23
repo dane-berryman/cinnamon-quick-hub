@@ -712,7 +712,6 @@ var TrayOverflow = class TrayOverflow {
         this.orientation = orientation;
         this.panel = host.panel;
         this.getPanelIconSize = type => host.getPanelIconSize(type);
-        this._applet_context_menu = host._applet_context_menu;
         this.settings = host.settings;
         this.boundKeys = [];
         const bind = (key, prop, callback) => {
@@ -1233,7 +1232,7 @@ var TrayOverflow = class TrayOverflow {
     /* ---------- open on hover, close when the pointer leaves ---------- */
 
     _onChevronEnter() {
-        if (!this.openOnHover || this.menu.isOpen || global.settings.get_boolean("panel-edit-mode")) return;
+        if (!this.openOnHover || this.editor.isOpen || this.menu.isOpen || global.settings.get_boolean("panel-edit-mode")) return;
         this._cancelHoverOpen();
         this._hoverId = Mainloop.timeout_add(Math.max(1, this.hoverDelay || 0), () => {
             this._hoverId = 0;
@@ -1603,10 +1602,6 @@ var TrayOverflow = class TrayOverflow {
         this.emptyItem = new PopupMenu.PopupMenuItem(_("No hidden icons"), { reactive: false });
         this.menu.addMenuItem(this.emptyItem);
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        this.manageItem = new PopupMenu.PopupSubMenuMenuItem(_("Icons shown in the panel"));
-        this.menu.addMenuItem(this.manageItem);
         this.menu.connect("open-state-changed", (m, open) => {
             this._cancelHoverOpen();
             if (!open) {
@@ -1615,18 +1610,19 @@ var TrayOverflow = class TrayOverflow {
             }
             if (this.openOnHover) this._startLeaveWatch();
             this.noticeItem.actor.visible = this._stockTrayRunning();
-            this._fillManageMenu(this.manageItem.menu);
         });
 
-        this.ctxManageItem = new PopupMenu.PopupSubMenuMenuItem(_("Icons shown in the panel"));
-        this._applet_context_menu.addMenuItem(this.ctxManageItem, 0);
-        this.separator = new PopupMenu.PopupSeparatorMenuItem();
-        this._applet_context_menu.addMenuItem(this.separator, 1);
-        this.signals.connect(this._applet_context_menu, "open-state-changed", (m, open) => {
-            if (open) this._fillManageMenu(this.ctxManageItem.menu);
-        });
-
+        // The settings button opens a separate editor, leaving the grid icon-only.
+        this.editor = new Applet.AppletPopupMenu(this, this.orientation);
+        this.menuManager.addMenu(this.editor);
         this._layoutGrid();
+    }
+
+    openEditor() {
+        this._cancelHoverOpen();
+        this.menu.close(false);
+        this._fillManageMenu(this.editor);
+        this.editor.open(false);
     }
 
     _stockTrayRunning() {
@@ -1638,11 +1634,8 @@ var TrayOverflow = class TrayOverflow {
     }
 
 
-    // Rebuild the icon list(s) if they are open right now.
     _refreshOpenLists() {
-        for (let item of [this.manageItem, this.ctxManageItem]) {
-            if (item && item.menu.isOpen) this._refillLater(item.menu, null);
-        }
+        if (this.editor.isOpen) this._refillLater(this.editor, null);
     }
 
     _refillLater(subMenu, focusKey) {
@@ -1793,6 +1786,7 @@ var TrayOverflow = class TrayOverflow {
         this.manager_container.vertical = vertical;
         this.manager_container.style = vertical ? VERTICAL_STYLE : HORIZONTAL_STYLE;
         this.menu.setArrowSide(orientation);
+        this.editor.setArrowSide(orientation);
         this._refreshIcons();
     }
 
@@ -1824,8 +1818,7 @@ var TrayOverflow = class TrayOverflow {
         this._chevronTooltip.destroy();
         this.monitor = null;
         for (const key of this.boundKeys) this.settings.unbindWithObject(this, key);
-        this.ctxManageItem.destroy();
-        this.separator.destroy();
+        this.editor.destroy();
         this.menu.destroy();
         this.manager_container.destroy();
     }

@@ -131,6 +131,7 @@
       "title": "Behaviour",
       "keys": [
         "enable-tray",
+        "manage-tray-icons",
         "hide-new-icons"
       ]
     },
@@ -469,6 +470,12 @@
     "default": false,
     "description": "Write details to the log (Looking Glass)",
     "tooltip": "Logs which app each tray icon belongs to and when icons move. Useful for bug reports."
+  },
+  "manage-tray-icons": {
+    "type": "button",
+    "description": "Icons shown in the panel",
+    "dependency": "enable-tray",
+    "callback": "on_manage_tray_icons"
   },
   "show-all-button": {
     "type": "button",
