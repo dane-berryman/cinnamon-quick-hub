@@ -11,7 +11,7 @@ const Pango = imports.gi.Pango;
 const Meta = imports.gi.Meta;
 const Settings = imports.ui.settings;
 
-const DEFAULT_TOOLTIP = "Quick Settings";
+const DEFAULT_TOOLTIP = "Cinnamon Quick Hub";
 const BRIGHTNESS_ADJUSTMENT_STEP = 5;
 
 // Tile geometry, shared by the quick toggles so they line up.
@@ -69,7 +69,7 @@ function writeTimeout(spec, value) {
             settings.set_int(spec.key, value);
         }
     } catch (e) {
-        global.logError("Quick Settings: could not write " + spec.key + ": " + e);
+        global.logError("Cinnamon Quick Hub: could not write " + spec.key + ": " + e);
     }
 }
 
@@ -187,7 +187,7 @@ function themeAccent() {
             return `rgb(${color.red},${color.green},${color.blue})`;
         }
     } catch (e) {
-        global.logError("Quick Settings: theme accent lookup failed, using fallback: " + e);
+        global.logError("Cinnamon Quick Hub: theme accent lookup failed, using fallback: " + e);
     } finally {
         if (probe) {
             probe.destroy();
@@ -413,7 +413,7 @@ function setBool(schema, key, value) {
     try {
         new Gio.Settings({ schema_id: schema }).set_boolean(key, value);
     } catch (e) {
-        global.logError("Quick Settings: could not write " + schema + " " + key + ": " + e);
+        global.logError("Cinnamon Quick Hub: could not write " + schema + " " + key + ": " + e);
     }
 }
 
@@ -621,7 +621,7 @@ function screenshotCommand() {
 }
 
 /**
- * QuickSettingsApplet - a GNOME-style control centre for Cinnamon.
+ * CinnamonQuickHubApplet - a GNOME-style control centre for Cinnamon.
  *
  * Layout, top to bottom: a header strip (battery plus screenshot and settings
  * buttons), full-width volume and panel-brightness sliders, a
@@ -629,9 +629,9 @@ function screenshotCommand() {
  *
  * @extends Applet.IconApplet
  */
-class QuickSettingsApplet extends Applet.TextIconApplet {
+class CinnamonQuickHubApplet extends Applet.TextIconApplet {
     /**
-     * Constructor for initializing the QuickSettingsApplet.
+     * Constructor for initializing the CinnamonQuickHubApplet.
      *
      * @param {object} metadata - The applet metadata.
      * @param {string} orientation - The orientation of the applet in the panel.
@@ -2268,7 +2268,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                     GLib.shell_quote(this.wiredDevice)
             );
         } catch (e) {
-            global.logError("Error toggling wired in Quick Settings applet: " + e);
+            global.logError("Error toggling wired in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2342,7 +2342,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 });
             }
         } catch (e) {
-            global.logError("Error toggling Keep Awake in Quick Settings applet: " + e);
+            global.logError("Error toggling Keep Awake in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2366,7 +2366,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 "nmcli con " + (state ? "up " : "down ") + GLib.shell_quote(uuid)
             );
         } catch (e) {
-            global.logError("Error toggling VPN in Quick Settings applet: " + e);
+            global.logError("Error toggling VPN in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2383,7 +2383,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         try {
             this._runRadioCommand(state ? "nmcli radio wifi on" : "nmcli radio wifi off");
         } catch (e) {
-            global.logError("Error toggling Wi-Fi in Quick Settings applet: " + e);
+            global.logError("Error toggling Wi-Fi in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2399,7 +2399,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 state ? "bluetoothctl power on" : "bluetoothctl power off"
             );
         } catch (e) {
-            global.logError("Error toggling Bluetooth in Quick Settings applet: " + e);
+            global.logError("Error toggling Bluetooth in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2413,7 +2413,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
         try {
             this._runRadioCommand(state ? "nmcli radio all off" : "nmcli radio all on");
         } catch (e) {
-            global.logError("Error toggling airplane mode in Quick Settings applet: " + e);
+            global.logError("Error toggling airplane mode in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2434,7 +2434,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 "pactl set-sink-volume @DEFAULT_SINK@ " + Math.max(0, Math.min(100, percent)) + "%"
             );
         } catch (e) {
-            global.logError("Error setting volume in Quick Settings applet: " + e);
+            global.logError("Error setting volume in Cinnamon Quick Hub applet: " + e);
         }
     }
 
@@ -2554,7 +2554,7 @@ class QuickSettingsApplet extends Applet.TextIconApplet {
                 }
             }
         } catch (e) {
-            global.logError("Quick Settings: battery lookup failed: " + e);
+            global.logError("Cinnamon Quick Hub: battery lookup failed: " + e);
         }
         return null;
     }
@@ -2957,16 +2957,16 @@ async function getDisplays() {
 }
 
 /**
- * Entry point function that creates and returns a new instance of the QuickSettingsApplet.
+ * Entry point function that creates and returns a new instance of the CinnamonQuickHubApplet.
  *
  * @param {object} metadata - Metadata about the applet.
  * @param {string} orientation - The orientation of the applet within the panel.
  * @param {number} panel_height - The height of the panel.
  * @param {number} instance_id - A unique instance identifier for the applet.
  * 
- * @returns {QuickSettingsApplet} A new instance of the QuickSettingsApplet.
+ * @returns {CinnamonQuickHubApplet} A new instance of the CinnamonQuickHubApplet.
  */
 function main(metadata, orientation, panel_height, instance_id) {
-    const applet = new QuickSettingsApplet(metadata, orientation, panel_height, instance_id);
+    const applet = new CinnamonQuickHubApplet(metadata, orientation, panel_height, instance_id);
     return applet;
 }

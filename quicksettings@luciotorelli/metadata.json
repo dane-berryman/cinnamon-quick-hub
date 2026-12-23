@@ -1,9 +1,0 @@
-{
-    "uuid": "quicksettings@luciotorelli",
-    "name": "Quick Settings",
-    "description": "Access quick settings for Wi-Fi, Bluetooth, and Battery",
-    "icon": "preferences-system",
-    "max-instances": 1,
-    "cinnamon-version": ["6.8", "6.6", "6.4", "6.2", "6.0", "4.8", "4.6", "4.4"]
-}
-

@@ -705,7 +705,7 @@ class TrayIcon {
  * The applet
  * ---------------------------------------------------------------------- */
 
-// Adapted 2026-12-21 for Quick Settings. The host owns the panel,
+// Adapted 2026-12-21 for Cinnamon Quick Hub. The host owns the panel,
 // context menu and settings. Only the chevron launches the overflow.
 var TrayOverflow = class TrayOverflow {
     constructor(host, orientation) {

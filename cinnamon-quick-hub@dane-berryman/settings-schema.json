@@ -395,7 +395,7 @@
   "enable-tray": {
     "type": "switch",
     "default": false,
-    "description": "Show the system tray in Quick Settings",
+    "description": "Show the system tray in Cinnamon Quick Hub",
     "tooltip": "Remove standalone Tray Overflow or XApp Status from the panel to avoid duplicate icons."
   },
   "hide-new-icons": {
@@ -527,7 +527,7 @@
   "enable-clock": {
     "type": "switch",
     "default": false,
-    "description": "Show the clock beside Quick Settings"
+    "description": "Show the clock beside Cinnamon Quick Hub"
   },
   "clock-format": {
     "type": "combobox",

@@ -1,8 +1,8 @@
-# Quick Settings for Cinnamon
+# Cinnamon Quick Hub
 
-Quick Settings puts Wi-Fi, Bluetooth, VPN, sound, brightness and power controls in one menu on your Cinnamon panel. Expand a pill to see more options, such as available networks or connected phones.
+Cinnamon Quick Hub puts Wi-Fi, Bluetooth, VPN, sound, brightness and power controls in one menu on your Cinnamon panel. Expand a pill to see more options, such as available networks or connected phones.
 
-<img src="screenshots/quick-settings.png" width="416" alt="Quick Settings on Cinnamon with volume and brightness sliders, Wi-Fi, Bluetooth and KDE Connect pills">
+<img src="screenshots/quick-settings.png" width="416" alt="Cinnamon Quick Hub on Cinnamon with volume and brightness sliders, Wi-Fi, Bluetooth and KDE Connect pills">
 
 This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.com/luciotorelli/quicksettings-mint) adds KDE Connect integration and support for Cinnamon 6.8. The applet has been tested on Fedora 45 with Cinnamon 6.8.4.
 
@@ -10,23 +10,23 @@ This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.co
 
 ### Panel clock and calendar
 
-In **Configure → Clock**, enable **Show the clock beside Quick Settings**. If you already have a Calendar applet, remove it from the panel to avoid a duplicate clock and shortcut. Click the time or press **Super+C** to open the calendar. Click the date heading to return to today.
+In **Configure → Clock**, enable **Show the clock beside Cinnamon Quick Hub**. If you already have a Calendar applet, remove it from the panel to avoid a duplicate clock and shortcut. Click the time or press **Super+C** to open the calendar. Click the date heading to return to today.
 
 Choose 12-hour or 24-hour time. Turn on **Blink the colon** to blink the separator between hours and minutes. With seconds visible, turn off **Blink only the colon between hours and minutes** to blink both separators. The Clock page also controls the date, week numbers, calendar events and keyboard shortcut. The month and event views use Cinnamon’s installed Calendar modules.
 
 ### Tray Overflow
 
-Right-click Quick Settings, choose **Configure → Tray Overflow** and turn on **Show the system tray in Quick Settings**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.
+Right-click Cinnamon Quick Hub, choose **Configure → Tray Overflow** and turn on **Show the system tray in Cinnamon Quick Hub**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.
 
 Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. In **Configure → Tray Overflow**, choose **Icons shown in the panel** to pin or hide individual apps. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
 
-The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet. The [tray module](quicksettings@luciotorelli/tray.js) and its tray settings are licensed under [GPL-2.0-or-later](quicksettings@luciotorelli/COPYING.tray).
+The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet. The [tray module](cinnamon-quick-hub@dane-berryman/tray.js) and its tray settings are licensed under [GPL-2.0-or-later](cinnamon-quick-hub@dane-berryman/COPYING.tray).
 
 ### KDE Connect
 
-Open Quick Settings to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.
+Open Cinnamon Quick Hub to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.
 
-- Choose **Ring** beside a phone to find it without leaving Quick Settings.
+- Choose **Ring** beside a phone to find it without leaving Cinnamon Quick Hub.
 - Choose **Manage Devices** to open KDE Connect and pair a device.
 
 Only paired, reachable devices appear in the list. If the list is empty, check that your phone is paired and reachable. The pill appears when `kdeconnect-app` is installed. You can hide it in the applet settings.
@@ -44,15 +44,15 @@ The applet skips external monitor detection when `ddcutil` is missing. Volume an
 With Git installed, run these commands as your regular user.
 
 ```bash
-git clone https://github.com/dane-berryman/quicksettings-cinnamon.git
-cd quicksettings-cinnamon
+git clone https://github.com/dane-berryman/quicksettings-cinnamon.git cinnamon-quick-hub
+cd cinnamon-quick-hub
 mkdir -p ~/.local/share/cinnamon/applets
-cp -R quicksettings@luciotorelli ~/.local/share/cinnamon/applets/
+cp -R cinnamon-quick-hub@dane-berryman ~/.local/share/cinnamon/applets/
 ```
 
-Right-click the Cinnamon panel, select **Applets**, find **Quick Settings** and click **+**. Right-click the applet and choose **Configure** to change which pills and sliders appear.
+Right-click the Cinnamon panel, select **Applets**, find **Cinnamon Quick Hub** and click **+**. Right-click the applet and choose **Configure** to change which pills and sliders appear.
 
-This fork keeps the original applet ID, `quicksettings@luciotorelli`. Installing it over a local copy of the original replaces that copy’s files. Back up any local edits first.
+Cinnamon Quick Hub has its own applet ID. If upgrading from Quick Settings (`quicksettings@luciotorelli`), remove the old panel entry to avoid duplicates. The two applets store preferences separately.
 
 ## Update
 
@@ -60,7 +60,7 @@ From inside your cloned repository, run the following commands.
 
 ```bash
 git pull --ff-only
-cp -R quicksettings@luciotorelli ~/.local/share/cinnamon/applets/
+cp -R cinnamon-quick-hub@dane-berryman ~/.local/share/cinnamon/applets/
 ```
 
 If the applet is already running, log out and back in to load the updated files.

@@ -1,0 +1,8 @@
+{
+    "uuid": "cinnamon-quick-hub@dane-berryman",
+    "name": "Cinnamon Quick Hub",
+    "description": "A unified control centre, system tray, clock and calendar for Cinnamon",
+    "icon": "preferences-system",
+    "max-instances": 1,
+    "cinnamon-version": ["6.8", "6.6", "6.4", "6.2", "6.0", "4.8", "4.6", "4.4"]
+}
