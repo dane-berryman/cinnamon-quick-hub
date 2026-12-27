@@ -25,8 +25,6 @@ const KDE_ACTIONS = [
     ["notifications", "Notifications", "notifications"],
     ["keys", "Send keystrokes", "remotekeyboard"],
     ["contacts", "Sync contacts", "contacts"],
-    ["battery", "Battery status", "battery"],
-    ["signal", "Mobile signal", "connectivity_report"],
     ["previous", "Previous track", "mprisremote"],
     ["play", "Play / pause", "mprisremote"],
     ["next", "Next track", "mprisremote"],
@@ -773,7 +771,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             this.panelActor = null;
         });
 
-        for (const key of [...KDE_ACTIONS.map(action => action[0]), "refresh", "manage"]) {
+        for (const key of [...KDE_ACTIONS.map(action => action[0]), "battery", "signal", "refresh", "manage"]) {
             this.settings.bind("kde-" + key, "kde_" + key, () => {
                 if (this.expandedKey === "kdeconnect") this._syncExpansion();
             });
@@ -1658,6 +1656,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         content.add_child(list);
 
         if (key === "kdeconnect") {
+            title.set_x_expand(true);
+            list._status = new St.BoxLayout({style: "spacing: 10px;", y_align: Clutter.ActorAlign.CENTER});
+            header.add_child(list._status);
             this._drawKde(list, this.panelCache[key] || []);
             return panel;
         }
@@ -2078,9 +2079,69 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             });
     }
 
+    _kdeStatus(bar, device) {
+        if (bar._device === device) return;
+        bar._device = device;
+        bar.destroy_all_children();
+        if (!device || !device.id) return;
+
+        const add = (plugin, format) => {
+            if (device.plugins && !device.plugins.includes("kdeconnect_" + plugin)) return;
+            const path = "/modules/kdeconnect/devices/" + device.id + "/" + plugin;
+            const iface = "org.kde.kdeconnect.device." + plugin;
+            const group = new St.BoxLayout({style: "spacing: 4px;", visible: false});
+            const icon = new St.Icon({icon_type: St.IconType.SYMBOLIC, icon_size: 17});
+            const label = new St.Label({y_align: Clutter.ActorAlign.CENTER});
+            group.add_child(icon);
+            group.add_child(label);
+            bar.add_child(group);
+
+            const bus = Gio.DBus.session;
+            const cancel = new Gio.Cancellable();
+            const read = () => bus.call("org.kde.kdeconnect", path,
+                "org.freedesktop.DBus.Properties", "GetAll", new GLib.Variant("(s)", [iface]),
+                null, Gio.DBusCallFlags.NONE, 2500, cancel, (conn, reply) => {
+                    if (cancel.is_cancelled()) return;
+                    try {
+                        const [props] = conn.call_finish(reply).deep_unpack();
+                        const result = format(key => props[key].deep_unpack());
+                        group.visible = !!result;
+                        if (result) {
+                            icon.icon_name = result[0];
+                            label.set_text(result[1]);
+                        }
+                    } catch (e) {
+                        group.hide(); // Device disconnected or plugin disabled.
+                    }
+                });
+            const sub = bus.signal_subscribe("org.kde.kdeconnect", iface, "refreshed", path,
+                null, Gio.DBusSignalFlags.NONE, read);
+            group.connect("destroy", () => {
+                cancel.cancel();
+                bus.signal_unsubscribe(sub);
+            });
+            read();
+        };
+        if (this.kde_signal) add("connectivity_report", get => {
+            const level = get("cellularNetworkStrength");
+            const type = get("cellularNetworkType");
+            if (level < 0 || !type) return null;
+            const strength = ["weak", "ok", "good", "excellent", "excellent"][Math.min(level, 4)];
+            return ["network-cellular-signal-" + strength + "-symbolic", type];
+        });
+        if (this.kde_battery) add("battery", get => {
+            if (!get("hasBattery")) return null;
+            const charge = get("charge");
+            if (charge < 0 || charge > 100) return null;
+            const status = get("isCharging") ? "Charging" : "Discharging";
+            return [batteryIconName(charge, status) + "-symbolic", charge + "%"];
+        });
+    }
+
     _drawKde(list, devices, selected = 0, page = 0) {
         list.destroy_all_children();
         const device = devices[selected];
+        this._kdeStatus(list._status, device);
         const line = () => {
             const row = new St.BoxLayout({style: "spacing: 6px; padding: 2px 0;"});
             list.add_child(row);

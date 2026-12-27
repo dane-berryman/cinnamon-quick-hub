@@ -128,13 +128,6 @@ def run(device, action):
             raise RuntimeError("Start a media player on your device first.")
         command = {"previous": "Previous", "play": "PlayPause", "next": "Next"}[action]
         call("mprisremote", "sendAction", GLib.Variant("(s)", (command,)))
-    elif action == "battery":
-        data = props("battery")
-        state = "Charging" if data["isCharging"] else "On battery"
-        dialog("Battery status", f"{data['charge']}% · {state}" if data["hasBattery"] else "Unavailable")
-    elif action == "signal":
-        data = props("connectivity_report")
-        dialog("Mobile signal", f"{data['cellularNetworkType']} · {data['cellularNetworkStrength']} / 5")
 
 
 if __name__ == "__main__":

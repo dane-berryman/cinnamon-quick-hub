@@ -26,7 +26,7 @@ The integrated tray uses XApp and has its own preferences. It includes an adapta
 
 Open Cinnamon Quick Hub to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.
 
-Use **Configure → KDE Connect** to choose the actions you want. Each page holds six actions. **Next device** switches between connected devices. Quick Hub hides actions for plugins that the selected device has not loaded.
+Use **Configure → KDE Connect** to choose the actions you want. The header shows mobile signal bars, network type and battery percentage for the selected device. Each page holds six actions. **Next device** switches between connected devices. Quick Hub hides actions for plugins that the selected device has not loaded.
 
 - Ring or ping a device, send a custom ping, browse files, share files, text, links or the clipboard, and open Messages.
 - Check battery, mobile signal and notifications, control media playback, and view encryption information.

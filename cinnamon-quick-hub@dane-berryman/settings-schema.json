@@ -223,6 +223,7 @@
       "type": "page",
       "title": "KDE Connect",
       "sections": [
+        "kdeStatus",
         "kdeSection0",
         "kdeSection1",
         "kdeSection2",
@@ -257,8 +258,6 @@
       "type": "section",
       "title": "Device controls",
       "keys": [
-        "kde-battery",
-        "kde-signal",
         "kde-previous",
         "kde-play",
         "kde-next",
@@ -278,6 +277,14 @@
         "kde-unpair",
         "kde-refresh",
         "kde-manage"
+      ]
+    },
+    "kdeStatus": {
+      "type": "section",
+      "title": "Device status in the header",
+      "keys": [
+        "kde-signal",
+        "kde-battery"
       ]
     }
   },
