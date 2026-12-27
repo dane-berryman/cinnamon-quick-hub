@@ -688,6 +688,31 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this.set_applet_tooltip(DEFAULT_TOOLTIP);
         this.actor.connect("scroll-event", (...args) => this._onScrollEvent(...args));
         this.lastTooltipTimeoutID = null;
+        this._statusTooltip(this.wifiIcon, _("Wi-Fi"), update => {
+            Util.spawnCommandLineAsyncIO("LC_ALL=C nmcli radio wifi", out => {
+                const state = String(out).trim();
+                if (state !== "enabled") return update(state === "disabled" ? _("Off") : _("Unavailable"));
+                Util.spawnCommandLineAsyncIO("LC_ALL=C nmcli -t -e no -f ACTIVE,SIGNAL,SSID dev wifi list --rescan no", result => {
+                    const match = String(result).match(/^yes:(\d+):(.*)$/m);
+                    update(match ? (match[2] || _("Connected")) + " · " + match[1] + "% " + _("signal")
+                        : _("On · Not connected"));
+                });
+            });
+        });
+        this._statusTooltip(this.bluetoothIcon, _("Bluetooth"), update => {
+            Util.spawnCommandLineAsyncIO("LC_ALL=C bluetoothctl show", out => {
+                const state = String(out).match(/Powered:\s+(yes|no)/);
+                if (!state || state[1] === "no") return update(state ? _("Off") : _("Unavailable"));
+                Util.spawnCommandLineAsyncIO("LC_ALL=C bluetoothctl devices Connected", result => {
+                    const names = String(result).split("\n")
+                        .map(line => (line.match(/^Device\s+\S+\s+(.+)$/) || [])[1]).filter(Boolean);
+                    update(names.length ? _("Connected") + "\n" + names.join("\n") : _("On · No devices connected"));
+                });
+            });
+        });
+        this._statusTooltip(this._applet_icon_box, _("Battery"), update => {
+            update(this._batteryStatus || _("Unavailable"));
+        });
         this.monitors = [];
         this.tiles = {};
         this.expandedKey = null;
@@ -2641,6 +2666,30 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         }
     }
 
+    _statusTooltip(icon, title, read) {
+        icon.reactive = true;
+        icon.track_hover = true;
+        icon.connect("notify::hover", () => {
+            if (!icon.hover) {
+                if (this._hoveredStatus === icon) {
+                    this._hoveredStatus = null;
+                    this.set_applet_tooltip(DEFAULT_TOOLTIP);
+                }
+                return;
+            }
+            this._hoveredStatus = icon;
+            const request = this._statusRequest = {};
+            this._applet_tooltip.preventShow = false;
+            this.set_applet_tooltip(title);
+            read(status => {
+                if (this._removed || this._hoveredStatus !== icon || this._statusRequest !== request) return;
+                this.set_applet_tooltip(title + " · " + status);
+                if (this._applet_tooltip.visible) this._applet_tooltip.show();
+            });
+
+        });
+    }
+
     _refreshRadios() {
         Util.spawnCommandLineAsyncIO("nmcli radio wifi", (out) => {
             if (this._removed) return;
@@ -2674,6 +2723,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      * @private
      */
     _refreshBattery() {
+        this._batteryStatus = null;
         if (!this.batteryLabel) {
             return;
         }
@@ -2700,6 +2750,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             };
             const capacity = read("capacity");
             const status = read("status");
+            this._batteryStatus = capacity + "% · " + status;
 
             this.batteryLabel.set_text(capacity + "%");
             if (this.batteryIcon) {
