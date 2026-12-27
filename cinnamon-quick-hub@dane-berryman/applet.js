@@ -14,9 +14,9 @@ const Settings = imports.ui.settings;
 // Action key, visible label, and optional KDE Connect plugin.
 const KDE_ACTIONS = [
     ["ring", "Ring", "findmyphone"],
+    ["browse", "Browse files", "sftp"],
     ["ping", "Ping", "ping"],
     ["file", "Send file", "share"],
-    ["browse", "Browse files", "sftp"],
     ["clipboard", "Send clipboard", "clipboard"],
     ["sms", "Messages", "sms"],
     ["text", "Send text", "share"],
@@ -2170,7 +2170,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
                 && (key !== "sms" || GLib.find_program_in_path("kdeconnect-sms")));
             let row;
             actions.slice(page * 6, page * 6 + 6).forEach(([key, title], index) => {
-                if (index % 2 === 0) row = line();
+                if (index % (actions.length === 3 ? 3 : 2) === 0) row = line();
                 button(row, _(title), () => {
                     this.menu.close(false);
                     const args = key === "open" || key === "sms"

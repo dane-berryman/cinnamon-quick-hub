@@ -684,7 +684,7 @@
   },
   "kde-ping": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Ping"
   },
   "kde-file": {
@@ -699,32 +699,32 @@
   },
   "kde-clipboard": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Send clipboard"
   },
   "kde-sms": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Messages"
   },
   "kde-text": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Send text"
   },
   "kde-url": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Send link"
   },
   "kde-pingmsg": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Custom ping"
   },
   "kde-notifications": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Notifications"
   },
   "kde-keys": {
@@ -749,27 +749,27 @@
   },
   "kde-previous": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Previous track"
   },
   "kde-play": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Play / pause"
   },
   "kde-next": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Next track"
   },
   "kde-commands": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Remote commands"
   },
   "kde-lock": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Lock device"
   },
   "kde-unlock": {
@@ -784,12 +784,12 @@
   },
   "kde-info": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Encryption info"
   },
   "kde-open": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Open device"
   },
   "kde-unpair": {
@@ -799,17 +799,17 @@
   },
   "kde-refresh": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Refresh devices"
   },
   "kde-manage": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Manage Devices"
   },
   "kde-editcommands": {
     "type": "switch",
-    "default": true,
+    "default": false,
     "description": "Add commands"
   }
 }
