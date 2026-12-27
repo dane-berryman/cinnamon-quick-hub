@@ -7,7 +7,8 @@
       "slidersPage",
       "behaviourPage",
       "trayPage",
-      "clockPage"
+      "clockPage",
+      "kdePage"
     ],
     "pillsPage": {
       "type": "page",
@@ -216,6 +217,67 @@
         "popup-gap",
         "popup-rounded",
         "popup-radius"
+      ]
+    },
+    "kdePage": {
+      "type": "page",
+      "title": "KDE Connect",
+      "sections": [
+        "kdeSection0",
+        "kdeSection1",
+        "kdeSection2",
+        "kdeSection3"
+      ]
+    },
+    "kdeSection0": {
+      "type": "section",
+      "title": "Everyday actions",
+      "keys": [
+        "kde-ring",
+        "kde-ping",
+        "kde-file",
+        "kde-browse",
+        "kde-clipboard",
+        "kde-sms"
+      ]
+    },
+    "kdeSection1": {
+      "type": "section",
+      "title": "Sharing and communication",
+      "keys": [
+        "kde-text",
+        "kde-url",
+        "kde-pingmsg",
+        "kde-notifications",
+        "kde-keys",
+        "kde-contacts"
+      ]
+    },
+    "kdeSection2": {
+      "type": "section",
+      "title": "Device controls",
+      "keys": [
+        "kde-battery",
+        "kde-signal",
+        "kde-previous",
+        "kde-play",
+        "kde-next",
+        "kde-commands",
+        "kde-lock",
+        "kde-unlock",
+        "kde-unmount",
+        "kde-editcommands"
+      ]
+    },
+    "kdeSection3": {
+      "type": "section",
+      "title": "Connection and pairing",
+      "keys": [
+        "kde-info",
+        "kde-open",
+        "kde-unpair",
+        "kde-refresh",
+        "kde-manage"
       ]
     }
   },
@@ -607,5 +669,140 @@
     "step": 1,
     "units": "pixels",
     "dependency": "popup-rounded"
+  },
+  "kde-ring": {
+    "type": "switch",
+    "default": true,
+    "description": "Ring"
+  },
+  "kde-ping": {
+    "type": "switch",
+    "default": true,
+    "description": "Ping"
+  },
+  "kde-file": {
+    "type": "switch",
+    "default": true,
+    "description": "Send file"
+  },
+  "kde-browse": {
+    "type": "switch",
+    "default": true,
+    "description": "Browse files"
+  },
+  "kde-clipboard": {
+    "type": "switch",
+    "default": true,
+    "description": "Send clipboard"
+  },
+  "kde-sms": {
+    "type": "switch",
+    "default": true,
+    "description": "Messages"
+  },
+  "kde-text": {
+    "type": "switch",
+    "default": true,
+    "description": "Send text"
+  },
+  "kde-url": {
+    "type": "switch",
+    "default": true,
+    "description": "Send link"
+  },
+  "kde-pingmsg": {
+    "type": "switch",
+    "default": true,
+    "description": "Custom ping"
+  },
+  "kde-notifications": {
+    "type": "switch",
+    "default": true,
+    "description": "Notifications"
+  },
+  "kde-keys": {
+    "type": "switch",
+    "default": false,
+    "description": "Send keystrokes"
+  },
+  "kde-contacts": {
+    "type": "switch",
+    "default": false,
+    "description": "Sync contacts"
+  },
+  "kde-battery": {
+    "type": "switch",
+    "default": true,
+    "description": "Battery status"
+  },
+  "kde-signal": {
+    "type": "switch",
+    "default": true,
+    "description": "Mobile signal"
+  },
+  "kde-previous": {
+    "type": "switch",
+    "default": true,
+    "description": "Previous track"
+  },
+  "kde-play": {
+    "type": "switch",
+    "default": true,
+    "description": "Play / pause"
+  },
+  "kde-next": {
+    "type": "switch",
+    "default": true,
+    "description": "Next track"
+  },
+  "kde-commands": {
+    "type": "switch",
+    "default": true,
+    "description": "Remote commands"
+  },
+  "kde-lock": {
+    "type": "switch",
+    "default": true,
+    "description": "Lock device"
+  },
+  "kde-unlock": {
+    "type": "switch",
+    "default": false,
+    "description": "Unlock device"
+  },
+  "kde-unmount": {
+    "type": "switch",
+    "default": false,
+    "description": "Unmount files"
+  },
+  "kde-info": {
+    "type": "switch",
+    "default": true,
+    "description": "Encryption info"
+  },
+  "kde-open": {
+    "type": "switch",
+    "default": true,
+    "description": "Open device"
+  },
+  "kde-unpair": {
+    "type": "switch",
+    "default": false,
+    "description": "Unpair"
+  },
+  "kde-refresh": {
+    "type": "switch",
+    "default": true,
+    "description": "Refresh devices"
+  },
+  "kde-manage": {
+    "type": "switch",
+    "default": true,
+    "description": "Manage Devices"
+  },
+  "kde-editcommands": {
+    "type": "switch",
+    "default": true,
+    "description": "Add commands"
   }
 }

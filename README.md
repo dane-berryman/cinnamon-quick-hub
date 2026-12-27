@@ -26,10 +26,13 @@ The integrated tray uses XApp and has its own preferences. It includes an adapta
 
 Open Cinnamon Quick Hub to see the name of your connected device or the number of connected devices. Click the **KDE Connect** pill to expand it.
 
-- Choose **Ring** beside a phone to find it without leaving Cinnamon Quick Hub.
-- Choose **Manage Devices** to open KDE Connect and pair a device.
+Use **Configure → KDE Connect** to choose the actions you want. Each page holds six actions. **Next device** switches between connected devices. Quick Hub hides actions for plugins that the selected device has not loaded.
 
-Only paired, reachable devices appear in the list. If the list is empty, check that your phone is paired and reachable. The pill appears when `kdeconnect-app` is installed. You can hide it in the applet settings.
+- Ring or ping a device, send a custom ping, browse files, share files, text, links or the clipboard, and open Messages.
+- Check battery, mobile signal and notifications, control media playback, and view encryption information.
+- Manage pairing, refresh devices, and use remote commands where supported. Contact sync, remote typing, unlock, unmount and unpair are initially hidden.
+
+The pill uses KDE Connect's desktop app, command-line tools and D-Bus service. The action dialogs use Python 3 with PyGObject and GTK 3. **Manage Devices** opens KDE Connect for pairing and plugin settings.
 
 ### Screenshot detection
 

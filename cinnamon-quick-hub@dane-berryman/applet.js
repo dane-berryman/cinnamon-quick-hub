@@ -11,6 +11,35 @@ const Pango = imports.gi.Pango;
 const Meta = imports.gi.Meta;
 const Settings = imports.ui.settings;
 
+// Action key, visible label, and optional KDE Connect plugin.
+const KDE_ACTIONS = [
+    ["ring", "Ring", "findmyphone"],
+    ["ping", "Ping", "ping"],
+    ["file", "Send file", "share"],
+    ["browse", "Browse files", "sftp"],
+    ["clipboard", "Send clipboard", "clipboard"],
+    ["sms", "Messages", "sms"],
+    ["text", "Send text", "share"],
+    ["url", "Send link", "share"],
+    ["pingmsg", "Custom ping", "ping"],
+    ["notifications", "Notifications", "notifications"],
+    ["keys", "Send keystrokes", "remotekeyboard"],
+    ["contacts", "Sync contacts", "contacts"],
+    ["battery", "Battery status", "battery"],
+    ["signal", "Mobile signal", "connectivity_report"],
+    ["previous", "Previous track", "mprisremote"],
+    ["play", "Play / pause", "mprisremote"],
+    ["next", "Next track", "mprisremote"],
+    ["commands", "Remote commands", "remotecommands"],
+    ["editcommands", "Add commands", "remotecommands"],
+    ["lock", "Lock device", "lockdevice"],
+    ["unlock", "Unlock device", "lockdevice"],
+    ["unmount", "Unmount files", "sftp"],
+    ["info", "Encryption info", ""],
+    ["open", "Open device", ""],
+    ["unpair", "Unpair", ""],
+];
+
 const DEFAULT_TOOLTIP = "Cinnamon Quick Hub";
 const BRIGHTNESS_ADJUSTMENT_STEP = 5;
 
@@ -640,6 +669,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
+        this.kdeHelper = GLib.build_filenamev([metadata.path, "kdeActions.py"]);
         this.detecting = false;
         // Replaced by the battery readout as soon as one is found; this is
         // only what shows if the machine has no battery at all.
@@ -743,6 +773,11 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             this.panelActor = null;
         });
 
+        for (const key of [...KDE_ACTIONS.map(action => action[0]), "refresh", "manage"]) {
+            this.settings.bind("kde-" + key, "kde_" + key, () => {
+                if (this.expandedKey === "kdeconnect") this._syncExpansion();
+            });
+        }
         this._addMenuItems();
         this.updateStatus();
         this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
@@ -1547,8 +1582,6 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             kdeconnect: {
                 icon: "phone-symbolic",
                 title: _("KDE Connect"),
-                link: _("Manage Devices"),
-                command: "kdeconnect-app",
             },
             bluetooth: {
                 icon: "bluetooth-symbolic",
@@ -1623,6 +1656,11 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         const list = new St.BoxLayout({ vertical: true, style: "spacing: 1px;" });
         list.set_x_expand(true);
         content.add_child(list);
+
+        if (key === "kdeconnect") {
+            this._drawKde(list, this.panelCache[key] || []);
+            return panel;
+        }
 
         const rule = new St.Widget();
         rule.set_style("height: 1px; margin: 6px 0px; background-color: rgba(255,255,255,0.12);");
@@ -2020,20 +2058,93 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
                     tile.setSubtitle(status);
                 }
                 if (!ids.length) {
-                    cb([{ kind: "note", text: status }]);
+                    cb([{ status }]);
                     return;
                 }
-                cb(ids.map(id => ({
-                    kind: "row",
-                    icon: "phone-symbolic",
-                    label: devices[id],
-                    action: _("Ring"),
-                    run: () => {
-                        Util.spawn(["kdeconnect-cli", "--device", id, "--ring"]);
-                        this.menu.close(true);
-                    },
-                })));
+                const rows = ids.map(id => ({id, name: devices[id]}));
+                let pending = rows.length;
+                for (const row of rows) {
+                    Gio.DBus.session.call("org.kde.kdeconnect", "/modules/kdeconnect/devices/" + row.id,
+                        "org.kde.kdeconnect.device", "loadedPlugins", null, null,
+                        Gio.DBusCallFlags.NONE, 2000, null, (conn, reply) => {
+                            try {
+                                [row.plugins] = conn.call_finish(reply).deep_unpack();
+                            } catch (error) {
+                                row.plugins = null; // Older daemons may lack loadedPlugins.
+                            }
+                            if (!--pending && !this._removed) cb(rows);
+                        });
+                }
             });
+    }
+
+    _drawKde(list, devices, selected = 0, page = 0) {
+        list.destroy_all_children();
+        const device = devices[selected];
+        const line = () => {
+            const row = new St.BoxLayout({style: "spacing: 6px; padding: 2px 0;"});
+            list.add_child(row);
+            return row;
+        };
+        const button = (row, title, click) => {
+            const b = new St.Button({label: title, reactive: true, can_focus: true, track_hover: true});
+            b.set_x_expand(true);
+            const paint = () => b.set_style("padding: 6px 8px; border-radius: 10px; background-color: " +
+                (b.hover ? TILE_HOVER : TILE_IDLE) + ";");
+            paint();
+            b.connect("notify::hover", paint);
+            b.connect("clicked", click);
+            row.add_child(b);
+        };
+        if (device && device.id) {
+            const header = line();
+            const label = new St.Label({text: device.name, y_align: Clutter.ActorAlign.CENTER});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            label.set_x_expand(true);
+            header.add_child(label);
+            if (devices.length > 1) button(header, _("Next device"), () =>
+                this._drawKde(list, devices, (selected + 1) % devices.length));
+            const actions = KDE_ACTIONS.filter(([key, title, plugin]) =>
+                this["kde_" + key] && (!plugin || !device.plugins || device.plugins.includes("kdeconnect_" + plugin))
+                && (key !== "sms" || GLib.find_program_in_path("kdeconnect-sms")));
+            let row;
+            actions.slice(page * 6, page * 6 + 6).forEach(([key, title], index) => {
+                if (index % 2 === 0) row = line();
+                button(row, _(title), () => {
+                    this.menu.close(false);
+                    const args = key === "open" || key === "sms"
+                        ? [key === "sms" ? "kdeconnect-sms" : "kdeconnect-app", "--device", device.id]
+                        : ["python3", this.kdeHelper, device.id, key];
+                    Util.spawn(args);
+                });
+            });
+            if (!actions.length) list.add_child(this._panelNote(_("No enabled actions for this device")));
+            const pages = Math.ceil(actions.length / 6);
+            if (pages > 1) {
+                const nav = line();
+                button(nav, _("‹ Previous"), () => this._drawKde(list, devices, selected, (page + pages - 1) % pages));
+                nav.add_child(new St.Label({text: (page + 1) + " / " + pages, y_align: Clutter.ActorAlign.CENTER}));
+                button(nav, _("Next ›"), () => this._drawKde(list, devices, selected, (page + 1) % pages));
+            }
+        } else {
+            list.add_child(this._panelNote(device ? device.status : _("No devices connected")));
+        }
+        if (this.kde_refresh || this.kde_manage) {
+            const footer = line();
+            if (this.kde_refresh) button(footer, _("Refresh devices"), () => {
+                Util.spawnCommandLineAsync("kdeconnect-cli --refresh", () => {
+                    if (this._removed) return;
+                    this._fetchKdeConnect(rows => {
+                        this.panelCache.kdeconnect = rows;
+                        if (this.expandedKey === "kdeconnect" && !list.is_finalized()) this._drawKde(list, rows);
+                    });
+                });
+            });
+            if (this.kde_manage) button(footer, _("Manage Devices"), () => {
+                this.menu.close(false);
+                Util.spawn(["kdeconnect-app"]);
+            });
+        }
     }
 
     /**
