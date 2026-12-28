@@ -16,7 +16,7 @@ Choose 12-hour or 24-hour time. Turn on **Blink the colon** to blink the separat
 
 ### Tray Overflow
 
-Right-click Cinnamon Quick Hub, choose **Configure → Tray Overflow** and turn on **Show the system tray in Cinnamon Quick Hub**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. Keep the legacy System Tray applet if you use XEmbed icons.
+Right-click Cinnamon Quick Hub, choose **Configure → Tray Overflow** and turn on **Show the system tray in Cinnamon Quick Hub**. This feature is off by default. Once your icons appear, remove the standalone Tray Overflow or XApp Status applet from the panel to avoid duplicates. On X11, remove the legacy **System Tray** applet from the panel to let Quick Hub manage XEmbed icons such as Proton Pass. If System Tray is enabled, it keeps those icons. To put Proton Pass in the overflow, turn off its switch under **Icons shown in the panel**. XEmbed icons support pinning and hiding but do not report XApp attention changes.
 
 Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. In **Configure → Tray Overflow**, use the switches under **Icons shown in the panel** to pin or hide individual apps directly on the page. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
 

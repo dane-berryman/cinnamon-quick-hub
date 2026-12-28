@@ -22,6 +22,7 @@ const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Gtk = imports.gi.Gtk;
+const Gdk = imports.gi.Gdk;
 const XApp = imports.gi.XApp;
 const Meta = imports.gi.Meta;
 
@@ -423,6 +424,48 @@ class RecorderIcon {
  * the applet moves its actor between the two.
  * ---------------------------------------------------------------------- */
 
+// The dispatcher owns the XEmbed actor. Detach it before destroying our bin.
+class LegacyIcon {
+    constructor(tray, entry, overflow) {
+        this.tray = tray;
+        this.source = entry.source;
+        this.isVisible = true;
+        this.source.reactive = false;
+        this.source.show();
+        this.source.opacity = 255;
+        this.actor = new St.Bin({child: this.source, style_class: "applet-box",
+            reactive: !global.settings.get_boolean("panel-edit-mode"), track_hover: true});
+        this.actor.connect("event", (actor, event) => {
+            const type = event.type();
+            const press = type === Clutter.EventType.BUTTON_PRESS;
+            if (this.inOverflow && press) tray.handOff(null);
+            const grab = press && global.begin_modal(global.get_current_time(), 0);
+            try {
+                return this.source.handle_event(type, event);
+            } finally {
+                if (grab) global.end_modal(Meta.CURRENT_TIME);
+            }
+        });
+        this.setOverflow(overflow);
+    }
+
+    setOverflow(value) {
+        this.inOverflow = value;
+        this.refresh();
+    }
+
+    refresh() {
+        const size = (this.inOverflow ? this.tray.overflowIconSize :
+            this.tray.getPanelIconSize(St.IconType.FULLCOLOR)) * global.ui_scale;
+        this.source.set_size(size, size);
+    }
+
+    destroy() {
+        this.actor.set_child(null);
+        this.actor.destroy();
+    }
+}
+
 class TrayIcon {
     constructor(applet, entry, inOverflow) {
         this.applet = applet;
@@ -720,6 +763,22 @@ var TrayOverflow = class TrayOverflow {
         this._buildMenus();
         this.signals.connect(host, "orientation-changed", (a, side) => this.on_orientation_changed(side));
 
+        this.legacySeq = 0;
+        this.legacyActive = false;
+        if (Main.statusIconDispatcher && !Meta.is_wayland_compositor()) {
+            const dispatcher = Main.statusIconDispatcher;
+            this.signals.connect(dispatcher, "status-icon-added", (d, source, role) => {
+                if (!this.legacyActive || source.get_parent()) return;
+                const key = "legacy:" + (++this.legacySeq);
+                const entry = {key, role, source, proxy: {}, icon: null};
+                this.entries[key] = entry;
+                this._settle(entry, "app:" + role);
+            });
+            this.signals.connect(dispatcher, "status-icon-removed", (d, source) => this._clearLegacy(source));
+            this.signals.connect(dispatcher, "before-redisplay", () => this._clearLegacy());
+            this.signals.connect(global.settings, "changed::enabled-applets", () => this._queueLegacy());
+            this._queueLegacy();
+        }
         this.monitor = new XApp.StatusIconMonitor();
         this.signals.connect(this.monitor, "icon-added", (m, proxy) => this._onIconAdded(proxy));
         this.signals.connect(this.monitor, "icon-removed", (m, proxy) => this._onIconRemoved(proxy));
@@ -859,6 +918,43 @@ var TrayOverflow = class TrayOverflow {
     }
 
     /* ---------- icons coming and going ---------- */
+
+    _clearLegacy(source = null) {
+        for (const entry of Object.values(this.entries)) {
+            if (!entry.source || (source && entry.source !== source)) continue;
+            delete this.entries[entry.key];
+            this._destroyEntry(entry);
+        }
+        if (!this._removed) this._afterPlacementChange();
+    }
+
+    _queueLegacy() {
+        if (this.legacyIdle || this._removed) return;
+        this.legacyIdle = Mainloop.idle_add(() => {
+            this.legacyIdle = 0;
+            const active = !global.settings.get_strv("enabled-applets")
+                .some(item => item.split(":")[3] === "systray@cinnamon.org");
+            if (active === this.legacyActive) return GLib.SOURCE_REMOVE;
+            this.legacyActive = active;
+            const dispatcher = Main.statusIconDispatcher;
+            if (active) {
+                // Cinnamon keeps the dispatcher alive across applet reloads.
+                const screen = Gdk.Screen.get_default().get_number();
+                const selection = Gdk.Atom.intern("_NET_SYSTEM_TRAY_S" + screen, false);
+                if (!Gdk.selection_owner_get(selection)) dispatcher.start(this.panel.actor);
+                this._legacyOrientation();
+            }
+            dispatcher.redisplay();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _legacyOrientation() {
+        if (!this.legacyActive) return;
+        const vertical = [St.Side.LEFT, St.Side.RIGHT].includes(this.orientation);
+        Main.statusIconDispatcher.set_tray_orientation(vertical ?
+            Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL);
+    }
 
     _key(proxy) {
         return proxy.get_name() + proxy.get_object_path();
@@ -1065,7 +1161,10 @@ var TrayOverflow = class TrayOverflow {
             return;
         }
 
-        if (!entry.icon) entry.icon = new TrayIcon(this, entry, where === "overflow");
+        if (!entry.icon) {
+            const Icon = entry.source ? LegacyIcon : TrayIcon;
+            entry.icon = new Icon(this, entry, where === "overflow");
+        }
         let actor = entry.icon.actor;
         let target = where === "panel" ? this.manager_container : this.grid;
         let parent = actor.get_parent();
@@ -1328,6 +1427,7 @@ var TrayOverflow = class TrayOverflow {
     }
 
     _evaluateAttention(entry) {
+        if (entry.source) return;
         this._evaluateAttentionAsync(entry).catch(e => global.logError("Tray Overflow: " + e));
     }
 
@@ -1444,7 +1544,7 @@ var TrayOverflow = class TrayOverflow {
             });
         });
         // ... and XApp icons also report it as a property.
-        h.sigs.connect(proxy, "g-properties-changed", () => {
+        if (proxy) h.sigs.connect(proxy, "g-properties-changed", () => {
             if (proxy.primary_menu_is_open || proxy.secondary_menu_is_open) sawMenu();
             this._checkHandOffDone();
         });
@@ -1467,7 +1567,7 @@ var TrayOverflow = class TrayOverflow {
     _handOffMenuOpen(h) {
         let propOpen = false;
         try {
-            propOpen = !!(h.proxy.primary_menu_is_open || h.proxy.secondary_menu_is_open);
+            propOpen = !!h.proxy && !!(h.proxy.primary_menu_is_open || h.proxy.secondary_menu_is_open);
         } catch (e) { /* icon gone */ }
         return h.menuWindows.size > 0 || propOpen;
     }
@@ -1648,6 +1748,7 @@ var TrayOverflow = class TrayOverflow {
         let vertical = orientation == St.Side.LEFT || orientation == St.Side.RIGHT;
         this.manager_container.vertical = vertical;
         this.manager_container.style = vertical ? VERTICAL_STYLE : HORIZONTAL_STYLE;
+        this._legacyOrientation();
         this.menu.setArrowSide(orientation);
         this._refreshIcons();
     }
@@ -1661,7 +1762,7 @@ var TrayOverflow = class TrayOverflow {
         this._endHandOff();
         this.signals.disconnectAllSignals();
 
-        for (let id of [this._resolveId, this._layoutId, this._scaleId]) {
+        for (let id of [this._resolveId, this._layoutId, this._scaleId, this.legacyIdle]) {
             if (id) Mainloop.source_remove(id);
         }
         this._resolveId = this._layoutId = this._scaleId = 0;
