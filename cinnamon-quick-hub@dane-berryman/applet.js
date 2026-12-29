@@ -6,8 +6,8 @@ const Applet = imports.ui.applet;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const PopupMenu = imports.ui.popupMenu;
-const Util = imports.misc.util;  
-const ModalDialog = imports.ui.modalDialog; 
+const Util = imports.misc.util;
+const ModalDialog = imports.ui.modalDialog;
 const Clutter = imports.gi.Clutter;
 const GLib = imports.gi.GLib;
 const Gio = imports.gi.Gio;
@@ -224,7 +224,7 @@ class Monitor {
 
     /**
      * Fetches the current brightness value from the monitor and updates the menu.
-     * 
+     *
      * @returns {Promise} A promise that resolves when the brightness is updated.
      */
     updateBrightness() {
@@ -253,7 +253,7 @@ class Monitor {
 
     /**
      * Fetches the current contrast value from the monitor and updates the menu.
-     * 
+     *
      * @returns {Promise} A promise that resolves when the contrast is updated.
      */
     updateContrast() {
@@ -305,7 +305,7 @@ class Monitor {
 
     /**
      * Sets the brightness value for the monitor and updates the UI. Sends the new value to the monitor.
-     * 
+     *
      * @param {number} value - The new brightness value to set.
      */
     setBrightness(value) {
@@ -324,7 +324,7 @@ class Monitor {
 
     /**
      * Sets the contrast value for the monitor and updates the UI. Sends the new value to the monitor.
-     * 
+     *
      * @param {number} value - The new contrast value to set.
      */
     setContrast(value) {
@@ -3172,13 +3172,13 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
 /**
  * Asynchronously detects connected displays using the `ddcutil detect` command and parses the output
  * to retrieve the display index, bus number, and model name.
- * 
+ *
  * @returns {Promise<Array<object>>} A promise that resolves with an array of display objects.
  * Each display object contains the following properties:
  *   - {number} index - The display index.
  *   - {string} name - The display name, typically the model name.
  *   - {number} bus - The I2C bus number used to communicate with the display.
- * 
+ *
  * @throws {Error} If the `ddcutil detect` command fails, logs the error and shows a notification dialog.
  */
 async function getDisplays(isActive) {
@@ -3271,7 +3271,7 @@ async function getDisplays(isActive) {
  * @param {string} orientation - The orientation of the applet within the panel.
  * @param {number} panel_height - The height of the panel.
  * @param {number} instance_id - A unique instance identifier for the applet.
- * 
+ *
  * @returns {CinnamonQuickHubApplet} A new instance of the CinnamonQuickHubApplet.
  */
 function main(metadata, orientation, panel_height, instance_id) {
