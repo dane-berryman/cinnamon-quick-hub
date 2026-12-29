@@ -4,7 +4,7 @@ Cinnamon Quick Hub puts Wi-Fi, Bluetooth, VPN, sound, brightness and power contr
 
 <img src="screenshots/quick-settings.png" width="416" alt="Cinnamon Quick Hub on Cinnamon with volume and brightness sliders, Wi-Fi, Bluetooth and KDE Connect pills">
 
-This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.com/luciotorelli/quicksettings-mint) adds KDE Connect integration and support for Cinnamon 6.8. The applet has been tested on Fedora 45 with Cinnamon 6.8.4.
+This fork of [Lucio Torelli’s Quick Settings for Linux Mint](https://github.com/luciotorelli/quicksettings-mint) adds KDE Connect integration, a panel clock, and tray overflow. It requires Cinnamon 6.8 or newer. It has been tested on Linux Mint 27 with Cinnamon 6.8.7 on X11 and on Fedora 45 with Cinnamon 6.8.4.
 
 ## What’s new in this fork
 
@@ -20,7 +20,7 @@ Right-click Cinnamon Quick Hub, choose **Configure → Tray Overflow** and turn 
 
 Click the arrow beside the Wi-Fi, Bluetooth and battery button to open the overflow. In **Configure → Tray Overflow**, use the switches under **Icons shown in the panel** to pin or hide individual apps directly on the page. Hidden apps can temporarily return to the panel when their icons change. The Tray Overflow settings also control new icons, hover delays, the hidden count and the popup grid.
 
-The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet. The [tray module](cinnamon-quick-hub@dane-berryman/tray.js) and its tray settings are licensed under [GPL-2.0-or-later](cinnamon-quick-hub@dane-berryman/COPYING.tray).
+The integrated tray uses XApp and has its own preferences. It includes an adaptation of [electricar’s Tray Overflow v2.0](https://github.com/electricar/tray-overflow/releases/tag/v2.0), copyright 2026 electricar, based on Cinnamon’s XApp Status Applet.
 
 ### KDE Connect
 
@@ -69,3 +69,11 @@ cp -R cinnamon-quick-hub@dane-berryman ~/.local/share/cinnamon/applets/
 ```
 
 If the applet is already running, log out and back in to load the updated files.
+
+## Build for Cinnamon Spices
+
+Run `python3 spices/build.py /path/to/output` to build the submission tree and an install ZIP from the same applet files. From the output directory, run the [official validator](https://github.com/linuxmint/cinnamon-spices-applets/blob/master/validate-spice) with `cinnamon-quick-hub@dane-berryman` as its argument.
+
+## License
+
+Cinnamon Quick Hub is licensed under [GPL-2.0-or-later](cinnamon-quick-hub@dane-berryman/LICENSE). See [NOTICE](cinnamon-quick-hub@dane-berryman/NOTICE) for upstream credits and changes.

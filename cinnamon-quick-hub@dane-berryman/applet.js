@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Based on Quick Settings for Linux Mint, Copyright (C) Lucio Torelli.
+// Modified for Cinnamon Quick Hub, 2024-2026. See NOTICE for details.
+
 const Applet = imports.ui.applet;
 const St = imports.gi.St;
 const Main = imports.ui.main;
@@ -10,6 +14,7 @@ const Gio = imports.gi.Gio;
 const Pango = imports.gi.Pango;
 const Meta = imports.gi.Meta;
 const Settings = imports.ui.settings;
+const Me = imports.ui.extension.getCurrentExtension();
 
 // Action key, visible label, and optional KDE Connect plugin.
 const KDE_ACTIONS = [
@@ -784,9 +789,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this._refreshRadio("bluetooth");
         this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
         this._syncTray();
-        const ext = imports.ui.extension.getCurrentExtension && imports.ui.extension.getCurrentExtension();
-        const clockModule = ext ? ext.imports.panelClock : require("./panelClock");
-        this.panelClock = new clockModule.PanelClock(this);
+        this.panelClock = new Me.imports.panelClock.PanelClock(this);
 
     }
 
@@ -3014,9 +3017,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _syncTray() {
         if (this.enableTray && !this.tray) {
-            const extension = imports.ui.extension.getCurrentExtension && imports.ui.extension.getCurrentExtension();
-            const Tray = extension ? extension.imports.tray : require("./tray");
-            this.tray = new Tray.TrayOverflow(this, this._orientation);
+            this.tray = new Me.imports.tray.TrayOverflow(this, this._orientation);
             this.tray.manager_container.connect("enter-event", () => {
                 this._applet_tooltip.hide();
                 this._applet_tooltip.preventShow = true;

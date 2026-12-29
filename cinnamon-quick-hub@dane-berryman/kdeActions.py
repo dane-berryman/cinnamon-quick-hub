@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
 """Device actions run outside the Cinnamon process so dialogs never block the panel."""
 import subprocess
 import sys

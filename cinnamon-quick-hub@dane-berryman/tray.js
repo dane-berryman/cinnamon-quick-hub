@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tray Overflow - https://github.com/electricar/tray-overflow
 // Copyright (C) 2026 electricar
+// Modified for Cinnamon Quick Hub, 2026. See NOTICE for details.
 //
 // A system tray for Cinnamon with a Windows-style ^ overflow: every tray icon
 // either sits in the panel or in a popup, chosen per app. It replaces the

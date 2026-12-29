@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 const {GLib, Gio, St, Clutter} = imports.gi;
 const Applet = imports.ui.applet;
 const Main = imports.ui.main;

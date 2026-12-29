@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
+# Adapted for Cinnamon Quick Hub, 2026. See NOTICE for details.
 from gi.repository import Gio, GLib, Gtk, Pango
 from xapp.SettingsWidgets import SettingsWidget
 
