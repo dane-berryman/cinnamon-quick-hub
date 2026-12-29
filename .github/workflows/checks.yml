@@ -1,0 +1,101 @@
+name: Project checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [JavaScript, Python, JSON, UUID]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Install Cinnamon JavaScript
+        if: matrix.check == 'JavaScript'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cjs
+
+      - name: Parse JavaScript
+        if: matrix.check == 'JavaScript'
+        shell: bash
+        run: |
+          mapfile -d '' -t files < <(git ls-files -z -- '*.js')
+          cjs -c '
+              const GLib = imports.gi.GLib;
+              const ByteArray = imports.byteArray;
+              for (const path of ARGV) {
+                  print("Checking " + path);
+                  const [ok, bytes] = GLib.file_get_contents(path);
+                  if (!ok) throw new Error("Could not read " + path);
+                  // Compile without importing Cinnamon modules or starting a desktop session.
+                  new Function(ByteArray.toString(bytes));
+              }
+          ' "${files[@]}"
+
+      - name: Compile Python
+        if: matrix.check == 'Python'
+        shell: bash
+        run: |
+          mapfile -d '' -t files < <(git ls-files -z -- '*.py')
+          python3 - "${files[@]}" <<'PYTHON'
+          import sys
+          from pathlib import Path
+
+          for name in sys.argv[1:]:
+              print(f"Checking {name}", flush=True)
+              compile(Path(name).read_bytes(), name, "exec")
+          PYTHON
+
+      - name: Parse JSON
+        if: matrix.check == 'JSON'
+        shell: bash
+        run: |
+          mapfile -d '' -t files < <(git ls-files -z -- '*.json')
+          python3 - "${files[@]}" <<'PYTHON'
+          import json
+          import sys
+          from pathlib import Path
+
+          def reject_constant(value):
+              raise ValueError(f"{value} is not valid JSON")
+
+          for name in sys.argv[1:]:
+              print(f"Checking {name}", flush=True)
+              json.loads(Path(name).read_text(encoding="utf-8"), parse_constant=reject_constant)
+          PYTHON
+
+      - name: Match the applet UUID to its directory
+        if: matrix.check == 'UUID'
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          from pathlib import Path
+
+          applets = sorted(Path(".").glob("*/applet.js"))
+          if len(applets) != 1:
+              raise SystemExit(f"Expected one applet directory, found {len(applets)}")
+
+          directory = applets[0].parent
+          metadata_path = directory / "metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit(f"Missing {metadata_path}")
+
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          uuid = metadata.get("uuid")
+          if uuid != directory.name:
+              raise SystemExit(f"{metadata_path}: UUID {uuid!r} must match {directory.name!r}")
+          print(f"UUID matches {directory.name}")
+          PYTHON
