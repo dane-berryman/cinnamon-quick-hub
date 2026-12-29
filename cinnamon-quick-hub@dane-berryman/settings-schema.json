@@ -469,7 +469,7 @@
     "type": "switch",
     "default": true,
     "description": "Load panel contents as the popup opens",
-    "tooltip": "Panel contents come from commands like nmcli and pactl, which take a moment. Reading them up front means a panel opens at its full size straight away instead of filling in. Turn off to only read them when a panel is actually opened"
+    "tooltip": "Preload panels for visible controls so they open faster. Turn off to load each panel when you expand it."
   },
   "enable-tray": {
     "type": "switch",

@@ -639,6 +639,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this._prefetchIds = new Set();
         this._invalidationIds = new Map();
         this._refreshCancellable = new Gio.Cancellable();
+        this._statusSignals = [];
+        this._radioEnabled = {};
+        this._radioRequests = {};
         this._keepAwake = null;
         this._keepAwakeAppId = metadata.uuid;
         // Replaced by the battery readout as soon as one is found; this is
@@ -751,9 +754,10 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
 
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
+                this.updateStatus();
                 if (this.tiles.kdeconnect) {
                     delete this.panelCache.kdeconnect;
-                    this._fetchKdeConnect(rows => { this.panelCache.kdeconnect = rows; });
+                    if (this.prefetch_panels === false) this._fetchKdeConnect();
                 }
                 this._prefetchPanels();
                 return;
@@ -775,20 +779,15 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             });
         }
         this._addMenuItems();
-        this.updateStatus();
+        this._watchPanelStatus(Gio.DBus.system);
+        this._refreshRadio("wifi");
+        this._refreshRadio("bluetooth");
         this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
         this._syncTray();
         const ext = imports.ui.extension.getCurrentExtension && imports.ui.extension.getCurrentExtension();
         const clockModule = ext ? ext.imports.panelClock : require("./panelClock");
         this.panelClock = new clockModule.PanelClock(this);
 
-        // The popup only refreshes when it opens; the panel readout has to
-        // keep up on its own.
-        this._batteryTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-            this._refreshBattery();
-            this._refreshRadios();
-            return GLib.SOURCE_CONTINUE;
-        });
     }
 
     /**
@@ -805,7 +804,6 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this.accent = this._resolveAccent();
         this.foreground = this._resolveForeground();
         this.updateMenu();
-        this._refreshBattery();
     }
 
     /**
@@ -1242,32 +1240,20 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this._animateIn(this.panelActor, slot.host.get_width());
     }
 
-    /**
-     * Warms the panel caches shortly after the popup opens.
-     *
-     * A cold panel has to shell out before it knows its own contents, so it
-     * would open at placeholder height and resize once the rows landed. By the
-     * time a chevron is actually clicked this has usually finished, so the
-     * panel renders at its true size immediately.
-     *
-     * The fetches are staggered rather than fired together: five panels is a
-     * dozen subprocesses, and launching them in one go stutters the very frame
-     * the popup is trying to draw. The gap is kept short so every panel is
-     * warm well inside the time it takes to aim at a chevron - a cold one has
-     * to shell out before it can open, which reads as lag.
-     *
-     * @private
-     */
+    // Stagger the fetches so they don't compete with drawing the popup.
     _prefetchPanels() {
-        if (this.prefetch_panels === false) {
-            return;
-        }
-        ["wired", "wifi", "vpn", "fan", "audio", "bluetooth"].forEach((key, i) => {
+        if (this.prefetch_panels === false) return;
+
+        const keys = ["kdeconnect", "wired", "wifi", "vpn", "fan", "audio", "bluetooth"]
+            .filter(key => this.panelSlots[key]);
+        keys.forEach((key, i) => {
             const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 50 * i, () => {
                 this._prefetchIds.delete(id);
-                this._fetchPanel(key, (rows) => {
-                    this.panelCache[key] = rows;
-                });
+                if (this.prefetch_panels !== false && this.panelSlots[key]) {
+                    this._fetchPanel(key, rows => {
+                        if (this.panelSlots[key]) this.panelCache[key] = rows;
+                    });
+                }
                 return GLib.SOURCE_REMOVE;
             });
             this._prefetchIds.add(id);
@@ -2071,6 +2057,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
                     tile.setActive(ids.length > 0);
                     tile.setSubtitle(status);
                 }
+                if (!cb) return;
                 if (!ids.length) {
                     cb([{ status }]);
                     return;
@@ -2383,6 +2370,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
     updateMenu() {
         this.menu.removeAll();
         this.tiles = {};
+        this.panelSlots = {};
 
         // Trim the stock chrome: .popup-menu-content pads 1em top and bottom,
         // and .popup-menu-item pads 1.75em left and right, which leaves a wide
@@ -2405,11 +2393,20 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         shell.addActor(root, { span: -1, expand: true });
         this.menu.addMenuItem(shell);
 
-        // Slots exist now, so put back whatever panel was open.
+        for (const key of Object.keys(this.panelCache)) {
+            if (!this.panelSlots[key]) delete this.panelCache[key];
+        }
+        if (!this.panelSlots[this.expandedKey]) this.expandedKey = null;
         this.panelActor = null;
         this._syncExpansion();
 
-        this.updateStatus();
+        this._syncRadioState("wifi");
+        this._syncRadioState("bluetooth");
+        if (this.menu.isOpen) {
+            this.updateStatus();
+        } else {
+            this._refreshBattery();
+        }
     }
 
     /**
@@ -2578,7 +2575,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _setWifi(state) {
         try {
-            this._runRadioCommand(state ? "nmcli radio wifi on" : "nmcli radio wifi off");
+            this._runRadioCommand("wifi", state ? "nmcli radio wifi on" : "nmcli radio wifi off");
         } catch (e) {
             global.logError("Error toggling Wi-Fi in Cinnamon Quick Hub applet: " + e);
         }
@@ -2592,9 +2589,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _setBluetooth(state) {
         try {
-            this._runRadioCommand(
-                state ? "bluetoothctl power on" : "bluetoothctl power off"
-            );
+            this._runRadioCommand("bluetooth", state ? "bluetoothctl power on" : "bluetoothctl power off");
         } catch (e) {
             global.logError("Error toggling Bluetooth in Cinnamon Quick Hub applet: " + e);
         }
@@ -2608,7 +2603,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _setAirplane(state) {
         try {
-            this._runRadioCommand(state ? "nmcli radio all off" : "nmcli radio all on");
+            this._runRadioCommand("wifi", state ? "nmcli radio all off" : "nmcli radio all on");
         } catch (e) {
             global.logError("Error toggling airplane mode in Cinnamon Quick Hub applet: " + e);
         }
@@ -2635,9 +2630,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         }
     }
 
-    _runRadioCommand(command) {
+    _runRadioCommand(key, command) {
         const refresh = () => {
-            if (!this._removed) this._refreshRadios();
+            if (!this._removed) this._refreshRadio(key);
         };
         Util.spawnCommandLineAsync(command, refresh, refresh);
     }
@@ -2683,22 +2678,76 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         });
     }
 
-    _refreshRadios() {
-        Util.spawnCommandLineAsyncIO("nmcli radio wifi", (out) => {
-            if (this._removed) return;
-            const on = String(out).trim() === "enabled";
-            this.wifiIcon.icon_name = on ? "network-wireless-symbolic" : "network-wireless-disabled-symbolic";
-            this.wifiIcon.opacity = on ? 255 : 130;
-            if (this.tiles.wifi) this.tiles.wifi.setActive(on);
-            if (this.tiles.airplane) this.tiles.airplane.setActive(!on);
+    _watchPanelStatus(bus) {
+        this._statusBus = bus;
+        const subscribe = (sender, iface, member, path, arg0, changed) => {
+            const id = bus.signal_subscribe(sender, iface, member, path, arg0, Gio.DBusSignalFlags.NONE,
+                (_connection, _sender, _path, _iface, _member, params) => {
+                    if (!this._removed) changed(params.deep_unpack());
+                });
+            this._statusSignals.push(id);
+        };
+        const properties = (sender, path, iface, keys, refresh) => {
+            subscribe(sender, "org.freedesktop.DBus.Properties", "PropertiesChanged", path, iface,
+                ([_iface, changed, invalidated]) => {
+                    if (keys.some(key => key in changed || invalidated.includes(key))) refresh();
+                });
+        };
+        const owner = (name, refresh) => {
+            subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                "/org/freedesktop/DBus", name, refresh);
+        };
+
+        const nm = "org.freedesktop.NetworkManager";
+        const wifi = () => this._refreshRadio("wifi");
+        properties(nm, "/org/freedesktop/NetworkManager", nm,
+            ["WirelessEnabled", "WirelessHardwareEnabled"], wifi);
+        owner(nm, wifi);
+
+        const bluez = "org.bluez";
+        const adapter = "org.bluez.Adapter1";
+        const bluetooth = () => this._refreshRadio("bluetooth");
+        properties(bluez, null, adapter, ["Powered"], bluetooth);
+        subscribe(bluez, "org.freedesktop.DBus.ObjectManager", "InterfacesAdded", "/", null,
+            ([_path, interfaces]) => {
+                if (adapter in interfaces) bluetooth();
+            });
+        subscribe(bluez, "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved", "/", null,
+            ([_path, interfaces]) => {
+                if (interfaces.includes(adapter)) bluetooth();
+            });
+        owner(bluez, bluetooth);
+
+        const upower = "org.freedesktop.UPower";
+        const battery = () => this._refreshBattery();
+        properties(upower, "/org/freedesktop/UPower/devices/DisplayDevice", upower + ".Device",
+            ["Percentage", "State", "IsPresent"], battery);
+        owner(upower, battery);
+    }
+
+    _refreshRadio(key) {
+        const wifi = key === "wifi";
+        const command = wifi ? "LC_ALL=C nmcli radio wifi" : "LC_ALL=C bluetoothctl show";
+        const request = {};
+        this._radioRequests[key] = request;
+        Util.spawnCommandLineAsyncIO(command, out => {
+            if (this._removed || this._radioRequests[key] !== request) return;
+            this._radioEnabled[key] = wifi ? String(out).trim() === "enabled" : /Powered:\s+yes/.test(out);
+            this._syncRadioState(key);
         });
-        Util.spawnCommandLineAsyncIO("bluetoothctl show", (out) => {
-            if (this._removed) return;
-            const on = String(out).includes("Powered: yes");
-            this.bluetoothIcon.icon_name = on ? "bluetooth-symbolic" : "bluetooth-disabled-symbolic";
-            this.bluetoothIcon.opacity = on ? 255 : 130;
-            if (this.tiles.bluetooth) this.tiles.bluetooth.setActive(on);
-        });
+    }
+
+    _syncRadioState(key) {
+        const on = this._radioEnabled[key];
+        if (on === undefined) return;
+
+        const wifi = key === "wifi";
+        const icon = wifi ? this.wifiIcon : this.bluetoothIcon;
+        const name = wifi ? "network-wireless" : "bluetooth";
+        icon.icon_name = name + (on ? "-symbolic" : "-disabled-symbolic");
+        icon.opacity = on ? 255 : 130;
+        if (this.tiles[key]) this.tiles[key].setActive(on);
+        if (wifi && this.tiles.airplane) this.tiles.airplane.setActive(!on);
     }
 
     /**
@@ -2904,7 +2953,6 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             });
         }
 
-        this._refreshRadios();
         if (tile("wifi")) {
             Util.spawnCommandLineAsyncIO(
                 "nmcli -t -f active,ssid dev wifi",
@@ -3023,7 +3071,6 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             this.menu.close(true);
             return;
         }
-        this.updateStatus();
         this._openQuickSettings();
     }
 
@@ -3050,10 +3097,8 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             this.tray.destroy();
             this.tray = null;
         }
-        if (this._batteryTimerId) {
-            GLib.source_remove(this._batteryTimerId);
-            this._batteryTimerId = 0;
-        }
+        for (const id of this._statusSignals) this._statusBus.signal_unsubscribe(id);
+        this._statusSignals.length = 0;
         if (this._monitorRescanId) {
             GLib.source_remove(this._monitorRescanId);
             this._monitorRescanId = 0;
