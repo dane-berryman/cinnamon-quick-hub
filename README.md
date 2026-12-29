@@ -59,6 +59,8 @@ Cinnamon Quick Hub has its own applet ID. If upgrading from Quick Settings (`qui
 
 ## Update
 
+If Keep Awake is on in an older copy of Quick Hub, turn it off before updating so that copy can restore your timeout settings. The current version uses a Cinnamon session inhibitor and releases it when you turn the pill off or remove the applet.
+
 From inside your cloned repository, run the following commands.
 
 ```bash

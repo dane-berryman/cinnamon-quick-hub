@@ -55,49 +55,16 @@ const ACCENT_FALLBACK = "rgb(255,113,57)";
 // it animates at all are settings.
 const PANEL_ANIM_MODE = Clutter.AnimationMode.EASE_OUT_QUAD;
 
-// Keep Awake. The systemd lock is real but only covers logind's own idle and
-// sleep handling - csd-power blanks the display off its own idle monitor and
-// never consults it, so the gsettings timeouts have to be zeroed as well.
-// Whatever they were is stashed first, and put back when the pill goes off.
-const KEEP_AWAKE_WHO = "quicksettings-keep-awake";
-const TIMEOUT_KEYS = [
-    { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-display-ac", type: "i" },
-    { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-display-battery", type: "i" },
-    { schema: "org.cinnamon.desktop.session", key: "idle-delay", type: "u" },
-];
+const SESSION_MANAGER = "org.gnome.SessionManager";
+const SESSION_MANAGER_PATH = "/org/gnome/SessionManager";
+const INHIBIT_SUSPEND = 4;
+const INHIBIT_IDLE = 8;
 
-/**
- * Reads one of the timeout keys, honouring its type.
- *
- * @param {object} spec - Entry from TIMEOUT_KEYS.
- * @returns {number|null} Seconds, or null if unreadable.
- */
-function readTimeout(spec) {
-    try {
-        const settings = new Gio.Settings({ schema_id: spec.schema });
-        return spec.type === "u" ? settings.get_uint(spec.key) : settings.get_int(spec.key);
-    } catch (e) {
-        return null;
-    }
-}
-
-/**
- * Writes one of the timeout keys, honouring its type.
- *
- * @param {object} spec - Entry from TIMEOUT_KEYS.
- * @param {number} value - Seconds; 0 means never.
- */
-function writeTimeout(spec, value) {
-    try {
-        const settings = new Gio.Settings({ schema_id: spec.schema });
-        if (spec.type === "u") {
-            settings.set_uint(spec.key, value);
-        } else {
-            settings.set_int(spec.key, value);
-        }
-    } catch (e) {
-        global.logError("Cinnamon Quick Hub: could not write " + spec.key + ": " + e);
-    }
+function displayTimeout() {
+    const source = Gio.SettingsSchemaSource.get_default();
+    const schema = source.lookup("org.cinnamon.settings-daemon.plugins.power", true);
+    if (!schema || !schema.has_key("sleep-display-ac")) return null;
+    return new Gio.Settings({ settings_schema: schema }).get_int("sleep-display-ac");
 }
 
 /**
@@ -669,6 +636,11 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         super(orientation, panel_height, instance_id);
         this.kdeHelper = GLib.build_filenamev([metadata.path, "kdeActions.py"]);
         this.detecting = false;
+        this._prefetchIds = new Set();
+        this._invalidationIds = new Map();
+        this._refreshCancellable = new Gio.Cancellable();
+        this._keepAwake = null;
+        this._keepAwakeAppId = metadata.uuid;
         // Replaced by the battery readout as soon as one is found; this is
         // only what shows if the machine has no battery at all.
         this.set_applet_icon_symbolic_name("preferences-system");
@@ -786,6 +758,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
                 this._prefetchPanels();
                 return;
             }
+            this._cancelPanelPrefetch();
             // Reopening should start collapsed rather than restoring whatever
             // was last expanded. Destroyed outright rather than animated out -
             // the popup is already hidden, so there is nothing to animate.
@@ -1103,7 +1076,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             const infoOSD = new ModalDialog.InfoOSD("Detecting displays...");
             infoOSD.show();
             this.updateMonitors(false).then(
-                () => this._openQuickSettings(),
+                () => {
+                    if (!this._removed) this._openQuickSettings();
+                },
                 (e) => global.logError("Error: " + e)
             ).then(() => infoOSD.destroy());
         });
@@ -1288,15 +1263,20 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             return;
         }
         ["wired", "wifi", "vpn", "fan", "audio", "bluetooth"].forEach((key, i) => {
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 50 * i, () => {
-                if (this.menu.isOpen) {
-                    this._fetchPanel(key, (rows) => {
-                        this.panelCache[key] = rows;
-                    });
-                }
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 50 * i, () => {
+                this._prefetchIds.delete(id);
+                this._fetchPanel(key, (rows) => {
+                    this.panelCache[key] = rows;
+                });
                 return GLib.SOURCE_REMOVE;
             });
+            this._prefetchIds.add(id);
         });
+    }
+
+    _cancelPanelPrefetch() {
+        for (const id of this._prefetchIds) GLib.source_remove(id);
+        this._prefetchIds.clear();
     }
 
     /**
@@ -1307,14 +1287,18 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _invalidatePanel(key) {
         delete this.panelCache[key];
+        const pending = this._invalidationIds.get(key);
+        if (pending) GLib.source_remove(pending);
         // Let the command land before asking what changed.
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+            this._invalidationIds.delete(key);
             if (this.expandedKey === key) {
                 this._syncExpansion();
             }
             this.updateStatus();
             return GLib.SOURCE_REMOVE;
         });
+        this._invalidationIds.set(key, id);
     }
 
     /**
@@ -1356,7 +1340,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         if (natural <= 0 || !content) {
             // Could not measure; fall back to a plain fade so something happens.
             Meta.later_add(Meta.LaterType.BEFORE_REDRAW, () => {
-                if (!panel.is_finalized()) {
+                if (!this._removed && !panel.is_finalized()) {
                     panel.ease({
                         opacity: 255,
                         duration: duration,
@@ -1374,7 +1358,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         content.scale_y = 0;
 
         Meta.later_add(Meta.LaterType.BEFORE_REDRAW, () => {
-            if (panel.is_finalized()) {
+            if (this._removed || panel.is_finalized()) {
                 return false;
             }
             panel.ease({
@@ -1523,6 +1507,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
     _runAll(commands, done) {
         const out = [];
         const step = (i) => {
+            if (this._removed) return;
             if (i >= commands.length) {
                 done(out);
                 return;
@@ -1577,7 +1562,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             fan: (c) => this._fetchFan(c),
         };
         if (fetchers[key]) {
-            fetchers[key](cb);
+            fetchers[key](rows => {
+                if (!this._removed) cb(rows);
+            });
         }
     }
 
@@ -2067,7 +2054,8 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         Gio.DBus.session.call("org.kde.kdeconnect", "/modules/kdeconnect",
             "org.kde.kdeconnect.daemon", "deviceNames",
             new GLib.Variant("(bb)", [true, true]), null,
-            Gio.DBusCallFlags.NONE, 3000, null, (bus, result) => {
+            Gio.DBusCallFlags.NONE, 3000, this._refreshCancellable, (bus, result) => {
+                if (this._removed) return;
                 let devices;
                 try {
                     [devices] = bus.call_finish(result).deep_unpack();
@@ -2092,13 +2080,14 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
                 for (const row of rows) {
                     Gio.DBus.session.call("org.kde.kdeconnect", "/modules/kdeconnect/devices/" + row.id,
                         "org.kde.kdeconnect.device", "loadedPlugins", null, null,
-                        Gio.DBusCallFlags.NONE, 2000, null, (conn, reply) => {
+                        Gio.DBusCallFlags.NONE, 2000, this._refreshCancellable, (conn, reply) => {
+                            if (this._removed) return;
                             try {
                                 [row.plugins] = conn.call_finish(reply).deep_unpack();
                             } catch (error) {
                                 row.plugins = null; // Older daemons may lack loadedPlugins.
                             }
-                            if (!--pending && !this._removed) cb(rows);
+                            if (!--pending) cb(rows);
                         });
                 }
             });
@@ -2432,27 +2421,28 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
     async updateMonitors(init = true) {
         this.detecting = true;
         global.log("Detecting displays...");
-        this.monitors = (await getDisplays()).map(
-            (d) => new Monitor(d.index, d.name, d.bus)
-        );
+        try {
+            const displays = await getDisplays(() => !this._removed);
+            if (this._removed) return;
+            this.monitors = displays.map(d => new Monitor(d.index, d.name, d.bus));
 
-        if (this.monitors.length === 0) {
-            global.log("Could not find any ddc/ci displays.", "warning");
-        }
+            if (this.monitors.length === 0) {
+                global.log("Could not find any ddc/ci displays.", "warning");
+            }
 
-        if (init) {
-            this.updateMenu();
-        }
+            if (init) this.updateMenu();
 
-        for (const monitor of this.monitors) {
-            global.log("Getting brightness of display " + monitor.index + "...");
-            await monitor.updateBrightness();
-            await monitor.updateContrast();
-        }
+            for (const monitor of this.monitors) {
+                if (this._removed) return;
+                global.log("Getting brightness of display " + monitor.index + "...");
+                await monitor.updateBrightness();
+                if (this._removed) return;
+                await monitor.updateContrast();
+            }
 
-        this.detecting = false;
-        if (!init) {
-            this.updateMenu();
+            if (!init && !this._removed) this.updateMenu();
+        } finally {
+            this.detecting = false;
         }
     }
 
@@ -2477,77 +2467,79 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         }
     }
 
-    /**
-     * Where the pre-Keep-Awake timeouts are stashed.
-     *
-     * Kept outside the applet directory, which is a git checkout.
-     *
-     * @returns {string} Absolute path.
-     * @private
-     */
-    _timeoutBackupPath() {
-        return GLib.build_filenamev([
-            GLib.get_user_config_dir(),
-            "quicksettings-mint",
-            "timeouts.json",
-        ]);
+    _setKeepAwake(on) {
+        if (!on) {
+            const request = this._keepAwake;
+            this._keepAwake = null;
+            if (request && request.connection) request.connection.close(null, null);
+            if (!this._removed) this._refreshKeepAwake();
+            return;
+        }
+
+        if (this._removed || this._keepAwake) return;
+        const request = { connection: null, active: false };
+        this._keepAwake = request;
+
+        const failed = error => {
+            if (this._keepAwake !== request) return;
+            this._setKeepAwake(false);
+            Main.notifyError(_("Could not keep the session awake"), error.message);
+        };
+
+        // The session manager releases the inhibitor when its D-Bus client
+        // disconnects. A private connection makes that lifetime match this
+        // toggle, including removal while the Inhibit call is still pending.
+        try {
+            const address = Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null);
+            const flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
+                Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION;
+            Gio.DBusConnection.new_for_address(address, flags, null, null, (_source, result) => {
+                let connection;
+                try {
+                    connection = Gio.DBusConnection.new_for_address_finish(result);
+                } catch (error) {
+                    failed(error);
+                    return;
+                }
+
+                if (this._keepAwake !== request) {
+                    connection.close(null, null);
+                    return;
+                }
+                request.connection = connection;
+                connection.connect("closed", () => failed(new Error(_("Session bus disconnected"))));
+                const args = new GLib.Variant("(susu)", [
+                    this._keepAwakeAppId, 0, _("Keep Awake"), INHIBIT_SUSPEND | INHIBIT_IDLE,
+                ]);
+                connection.call(SESSION_MANAGER, SESSION_MANAGER_PATH, SESSION_MANAGER, "Inhibit",
+                    args, null, Gio.DBusCallFlags.NO_AUTO_START, 5000, null, (bus, reply) => {
+                        if (this._keepAwake !== request) return;
+                        try {
+                            bus.call_finish(reply);
+                            request.active = true;
+                            this._refreshKeepAwake();
+                        } catch (error) {
+                            failed(error);
+                        }
+                    });
+            });
+        } catch (error) {
+            failed(error);
+        }
+        this._refreshKeepAwake();
     }
 
-    /**
-     * Holds the screen awake, or hands it back to the saved timeouts.
-     *
-     * Two mechanisms, because one is not enough. systemd-inhibit takes a real
-     * logind lock, which is what covers idle and sleep at that level. But
-     * csd-power blanks the display from its own idle monitor and never asks
-     * logind, so the gsettings timeouts are zeroed too - and stashed first, so
-     * "what I set" comes back untouched.
-     *
-     * @param {boolean} on - True to keep the screen awake.
-     * @private
-     */
-    _setKeepAwake(on) {
-        try {
-            if (on) {
-                const saved = {};
-                TIMEOUT_KEYS.forEach((spec) => {
-                    const value = readTimeout(spec);
-                    if (value !== null) {
-                        saved[spec.schema + "/" + spec.key] = value;
-                    }
-                });
-                // Write the stash before zeroing anything, so a crash in
-                // between cannot lose the originals.
-                const path = this._timeoutBackupPath();
-                GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-                GLib.file_set_contents(path, JSON.stringify(saved));
+    _refreshKeepAwake() {
+        const tile = this.tiles.awake;
+        if (!tile) return;
 
-                TIMEOUT_KEYS.forEach((spec) => writeTimeout(spec, 0));
-                // No spaces in the arguments: this is parsed by
-                // shell_parse_argv, not run through a shell.
-                GLib.spawn_command_line_async(
-                    "systemd-inhibit --what=idle:sleep --who=" + KEEP_AWAKE_WHO +
-                    " --why=KeepAwake --mode=block sleep infinity"
-                );
-            } else {
-                GLib.spawn_command_line_async("pkill -f " + KEEP_AWAKE_WHO);
-                let saved = {};
-                try {
-                    const [ok, bytes] = GLib.file_get_contents(this._timeoutBackupPath());
-                    if (ok) {
-                        saved = JSON.parse(new TextDecoder().decode(bytes));
-                    }
-                } catch (e) {
-                    saved = {};
-                }
-                TIMEOUT_KEYS.forEach((spec) => {
-                    const value = saved[spec.schema + "/" + spec.key];
-                    if (typeof value === "number") {
-                        writeTimeout(spec, value);
-                    }
-                });
-            }
-        } catch (e) {
-            global.logError("Error toggling Keep Awake in Cinnamon Quick Hub applet: " + e);
+        const request = this._keepAwake;
+        tile.setActive(Boolean(request));
+        if (request) {
+            tile.setSubtitle(request.active ? _("No timeout") : _("Requesting inhibition…"));
+        } else {
+            const timeout = displayTimeout();
+            tile.setSubtitle(timeout === null ? "" : _("Screen off") + " " + shortDuration(timeout));
         }
     }
 
@@ -2670,6 +2662,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         icon.reactive = true;
         icon.track_hover = true;
         icon.connect("notify::hover", () => {
+            if (this._removed) return;
             if (!icon.hover) {
                 if (this._hoveredStatus === icon) {
                     this._hoveredStatus = null;
@@ -2712,6 +2705,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      * Refreshes every readout in the popup from the live system state.
      */
     updateStatus() {
+        if (this._removed) return;
         this._refreshBattery();
         this._refreshVolume();
         this._refreshPanelBrightness();
@@ -2814,7 +2808,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             "pactl get-sink-volume @DEFAULT_SINK@",
             (stdout) => {
                 const match = String(stdout).match(/(\d+)%/);
-                if (match && this.volumeRow) {
+                if (!this._removed && match && this.volumeRow) {
                     this.volumeRow.slider.setValue(Math.min(100, parseInt(match[1], 10)) / 100);
                 }
             }
@@ -2826,7 +2820,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      */
     _refreshPanelBrightness() {
         getPanelBrightness((percent) => {
-            if (percent !== null && this.panelRow) {
+            if (!this._removed && percent !== null && this.panelRow) {
                 this.panelRow.slider.setValue(percent / 100);
             }
         });
@@ -2838,32 +2832,9 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
      * @private
      */
     _refreshTiles() {
-        const tile = (key) => this.tiles[key];
+        const tile = (key) => this._removed ? null : this.tiles[key];
 
-        if (tile("awake")) {
-            // Asks logind what locks exist rather than scanning process
-            // lists, and deliberately does not name the marker in the command.
-            // spawnCommandLineAsyncIO runs everything as bash -c "<command>",
-            // so a `pgrep -f <marker>` matches its own bash wrapper and always
-            // reports the lock as held. Reading the marker out of the OUTPUT
-            // has no such problem. Querying logind also means the pill reads
-            // correctly after an applet reload, with no local flag to lose.
-            Util.spawnCommandLineAsyncIO("systemd-inhibit --list", (out) => {
-                if (!tile("awake")) {
-                    return;
-                }
-                const held = String(out).indexOf(KEEP_AWAKE_WHO) >= 0;
-                tile("awake").setActive(held);
-                if (held) {
-                    tile("awake").setSubtitle(_("No timeout"));
-                } else {
-                    const ac = readTimeout(TIMEOUT_KEYS[0]);
-                    tile("awake").setSubtitle(
-                        ac === null ? "" : _("Screen off") + " " + shortDuration(ac)
-                    );
-                }
-            });
-        }
+        this._refreshKeepAwake();
 
         if (tile("wired")) {
             Util.spawnCommandLineAsyncIO(
@@ -3057,10 +3028,19 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
     }
 
     /**
-     * Drops the panel refresh timer when the applet goes away.
+     * Releases session resources and detaches the applet's UI.
      */
     on_applet_removed_from_panel() {
         this._removed = true;
+        this._setKeepAwake(false);
+        this._refreshCancellable.cancel();
+        this._cancelPanelPrefetch();
+        for (const id of this._invalidationIds.values()) GLib.source_remove(id);
+        this._invalidationIds.clear();
+        if (this.lastTooltipTimeoutID !== null) {
+            clearTimeout(this.lastTooltipTimeoutID);
+            this.lastTooltipTimeoutID = null;
+        }
         if (this._sizeSignals) {
             for (const [source, id] of this._sizeSignals) source.disconnect(id);
             this._sizeSignals = null;
@@ -3082,6 +3062,16 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
             Main.layoutManager.disconnect(this._monitorsChangedId);
             this._monitorsChangedId = 0;
         }
+        for (const monitor of this.monitors) {
+            monitor.menuSlider = null;
+            monitor.contrastSlider = null;
+        }
+        this.menu.close(false);
+        this.menu.destroy();
+        this._applet_context_menu.close(false);
+        this._applet_context_menu.destroy();
+        this._applet_tooltip.destroy();
+        this.settings.finalize();
     }
 
     /**
@@ -3126,6 +3116,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this.set_applet_tooltip(tooltipMessage);
         this._applet_tooltip.show();
         this.lastTooltipTimeoutID = setTimeout(() => {
+            this.lastTooltipTimeoutID = null;
             this._applet_tooltip.hide();
             this.set_applet_tooltip(DEFAULT_TOOLTIP);
         }, 2500);
@@ -3144,13 +3135,15 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
  * 
  * @throws {Error} If the `ddcutil detect` command fails, logs the error and shows a notification dialog.
  */
-async function getDisplays() {
+async function getDisplays(isActive) {
     if (!GLib.find_program_in_path("ddcutil")) return [];
     const ddcutilOutput = await new Promise((resolve, reject) => {
         Util.spawnCommandLineAsyncIO(
             `ddcutil detect`,
             (stdout, stderr, exitCode) => {
-                if (exitCode == 0) {
+                if (!isActive()) {
+                    resolve("");
+                } else if (exitCode == 0) {
                     resolve(stdout); // Command successful, resolve with output
                 } else {
                     // Log the error and show a notification dialog for failure

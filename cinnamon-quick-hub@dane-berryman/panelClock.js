@@ -154,7 +154,10 @@ var PanelClock = class PanelClock {
         Main.keybindingManager.removeXletHotKey(this.host, "quick-calendar");
         for (const key of this.keys) this.host.settings.unbindWithObject(this, key);
         if (this.calendar) this.host.settings.unbindWithObject(this.calendar, "show-week-numbers");
-        if (this.menu) this.menu.destroy();
+        if (this.menu) {
+            this.menu.close(false);
+            this.menu.destroy();
+        }
         this.actor.destroy();
     }
 };
