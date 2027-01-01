@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+set -f
+
+uuid=cinnamon-quick-hub@dane-berryman
+search="${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+count=0
+seen=
+IFS=:
+for directory in $search; do
+    [ -n "$directory" ] || continue
+    applet="$directory/cinnamon/applets/$uuid"
+    [ -f "$applet/applet.js" ] || continue
+    canonical=$(realpath -e -- "$applet")
+    case "$seen" in
+        *"
+$canonical
+"*) continue ;;
+    esac
+    seen="$seen
+$canonical
+"
+    printf '%s\n' "$applet"
+    count=$((count + 1))
+done
+
+case "$count" in
+    0) echo "Cinnamon Quick Hub was not found in the applet search paths." ;;
+    1) echo "One Cinnamon Quick Hub installation found." ;;
+    *) echo "Conflicting installations. Cinnamon searches the locations above in order." >&2; exit 1 ;;
+esac

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+pkgname=cinnamon-quick-hub
+pkgver=${QUICK_HUB_VERSION:?Build the source bundle with packaging/build.py}
+pkgrel=1
+pkgdesc='Quick settings for the Cinnamon desktop'
+arch=('any')
+url='https://github.com/dane-berryman/cinnamon-quick-hub'
+license=('GPL-2.0-or-later')
+depends=("cinnamon>=${QUICK_HUB_CINNAMON:?Missing Cinnamon minimum}")
+source=('cinnamon-quick-hub-payload.tar.gz' 'cinnamon-quick-hub-check')
+sha256sums=(
+    "${QUICK_HUB_PAYLOAD_SHA256:?Missing source checksum}"
+    "${QUICK_HUB_CHECKER_SHA256:?Missing checker checksum}"
+)
+
+package() {
+    local uuid="${QUICK_HUB_UUID:?Missing applet UUID}"
+    local destination="$pkgdir/usr/share/cinnamon/applets/$uuid"
+    install -d "$destination"
+    cp -a "$srcdir/$uuid/." "$destination/"
+    install -Dm0755 "$srcdir/cinnamon-quick-hub-check" "$pkgdir/usr/bin/cinnamon-quick-hub-check"
+}

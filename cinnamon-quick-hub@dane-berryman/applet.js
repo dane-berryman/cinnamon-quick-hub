@@ -65,6 +65,44 @@ const SESSION_MANAGER_PATH = "/org/gnome/SessionManager";
 const INHIBIT_SUSPEND = 4;
 const INHIBIT_IDLE = 8;
 
+function installationFileId(directory, cancellable) {
+    return new Promise(resolve => {
+        const file = Gio.File.new_for_path(GLib.build_filenamev([directory, "applet.js"]));
+        file.query_info_async("id::filesystem,id::file", Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
+                try {
+                    const info = source.query_info_finish(result);
+                    const id = info.get_attribute_string("id::file");
+                    const filesystem = info.get_attribute_string("id::filesystem");
+                    resolve(id && filesystem ? filesystem + ":" + id : directory);
+                } catch (error) {
+                    resolve(null);
+                }
+            });
+    });
+}
+
+async function warnAboutDuplicateInstallations(metadata, cancellable) {
+    const loaded = GLib.canonicalize_filename(metadata.path, null);
+    const dataDirs = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()];
+    const directories = new Set(dataDirs.map(path =>
+        GLib.canonicalize_filename(GLib.build_filenamev([path, "cinnamon", "applets", metadata.uuid]), null)));
+    directories.delete(loaded);
+    const loadedId = await installationFileId(loaded, cancellable);
+    const candidates = await Promise.all(Array.from(directories, async path =>
+        [path, await installationFileId(path, cancellable)]));
+    if (cancellable.is_cancelled()) return;
+
+    const duplicates = candidates.filter(([, id]) => id && id !== loadedId).map(([path]) => path);
+    if (duplicates.length) {
+        Main.notify(
+            _("Multiple Cinnamon Quick Hub installations"),
+            _("Cinnamon loaded %s. Move the other copies out of the applet directories, then reload Cinnamon.\n%s")
+                .format(loaded, duplicates.join("\n"))
+        );
+    }
+}
+
 function displayTimeout() {
     const source = Gio.SettingsSchemaSource.get_default();
     const schema = source.lookup("org.cinnamon.settings-daemon.plugins.power", true);
@@ -790,6 +828,7 @@ class CinnamonQuickHubApplet extends Applet.TextIconApplet {
         this.settings.bind("enable-tray", "enableTray", () => this._syncTray());
         this._syncTray();
         this.panelClock = new Me.imports.panelClock.PanelClock(this);
+        warnAboutDuplicateInstallations(metadata, this._refreshCancellable);
 
     }
 
