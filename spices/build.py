@@ -5,7 +5,7 @@
 import argparse
 import json
 from pathlib import Path
-from shutil import copy2, copytree
+from shutil import copy2, copytree, ignore_patterns
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
@@ -26,7 +26,7 @@ def main():
         parser.error("The submission tree or ZIP already exists. Choose a fresh output directory.")
 
     payload = submission / "files" / uuid
-    copytree(applet_dir, payload)
+    copytree(applet_dir, payload, ignore=ignore_patterns("__pycache__", "*.pyc"))
     for name in ("README.md", "info.json"):
         copy2(root / "spices" / name, submission / name)
     copy2(root / "screenshots" / "quick-settings.png", submission / "screenshot.png")

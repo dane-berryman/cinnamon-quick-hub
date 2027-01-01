@@ -1,0 +1,214 @@
+name: Linux packages
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: github.event_name == 'pull_request' || !github.event.deleted
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Resolve package version
+        id: release
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=0.0.1
+          if [[ "$REF_TYPE" == tag ]]; then
+            version="${REF_NAME#v}"
+          fi
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Use a stable version tag of the form vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  archives:
+    name: ZIP and Spices
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build and validate both archives
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil gettext
+          python3 packaging/build.py archives "$VERSION" dist
+          uuid=cinnamon-quick-hub@dane-berryman
+          mkdir -p "$RUNNER_TEMP/spices" "$RUNNER_TEMP/standalone"
+          tar -xzf "dist/cinnamon-quick-hub-$VERSION-spices.tar.gz" -C "$RUNNER_TEMP/spices"
+          unzip -q "dist/cinnamon-quick-hub-$VERSION.zip" -d "$RUNNER_TEMP/standalone"
+          diff -qr "$RUNNER_TEMP/standalone/$uuid" "$RUNNER_TEMP/spices/$uuid/files/$uuid"
+          curl -fsSL https://raw.githubusercontent.com/linuxmint/cinnamon-spices-applets/990bfd9ec8a558facbb132dcf4261fa2270eddb6/validate-spice -o "$RUNNER_TEMP/validate-spice"
+          cd "$RUNNER_TEMP/spices"
+          /usr/bin/python3 "$RUNNER_TEMP/validate-spice" "$uuid"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: package-archives
+          path: dist/*
+          if-no-files-found: error
+
+  deb:
+    name: DEB on Debian and Ubuntu
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build DEB and test package transactions
+        run: |
+          sh packaging/build-native-pair.sh deb "$VERSION" dist previous
+          for image in debian:13 ubuntu:24.04; do
+            docker run --rm -v "$PWD:/source:ro" -w /source "$image" sh -ec '
+              sh packaging/test-install.sh deb previous/*.deb dist/*.deb cinnamon-quick-hub@dane-berryman
+            '
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: package-deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  rpm:
+    name: RPM on Fedora and openSUSE
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build on Fedora and test on both distributions
+        run: |
+          mkdir -p dist previous
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" -v "$PWD/previous:/previous" \
+            -w /source -e VERSION -e QUICK_HUB_DISPOSABLE_CONTAINER=1 fedora:44 sh -ec '
+              dnf -y install rpm-build python3 tar gzip diffutils
+              sh packaging/build-native-pair.sh rpm "$VERSION" /out /previous
+              sh packaging/test-install.sh rpm /previous/*.rpm /out/*.rpm cinnamon-quick-hub@dane-berryman
+            '
+          docker run --rm -v "$PWD:/source:ro" -w /source -e QUICK_HUB_DISPOSABLE_CONTAINER=1 \
+            opensuse/tumbleweed:latest sh -ec '
+              zypper --non-interactive install diffutils
+              sh packaging/test-install.sh rpm previous/*.rpm dist/*.rpm cinnamon-quick-hub@dane-berryman
+            '
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: package-rpm
+          path: dist/*.rpm
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build with makepkg and test with pacman
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" -w /source \
+            -e VERSION -e QUICK_HUB_DISPOSABLE_CONTAINER=1 archlinux:base-devel bash -ec '
+              pacman -Syu --noconfirm --needed python
+              useradd -m builder
+              install -d -o builder /tmp/previous
+              chown builder /out
+              runuser -u builder -- sh packaging/build-native-pair.sh arch "$VERSION" /out /tmp/previous
+              sh packaging/test-install.sh arch /tmp/previous/*.pkg.tar.zst /out/*.pkg.tar.zst cinnamon-quick-hub@dane-berryman
+            '
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: package-arch
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  release-assets:
+    name: Verify release assets and checksums
+    needs: [version, archives, deb, rpm, arch]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: release
+      - name: Generate release checksums
+        working-directory: release
+        run: |
+          assets=(
+            "cinnamon-quick-hub_${VERSION}-1_all.deb"
+            "cinnamon-quick-hub-${VERSION}-1.noarch.rpm"
+            "cinnamon-quick-hub-${VERSION}-1-any.pkg.tar.zst"
+            "cinnamon-quick-hub-${VERSION}.zip"
+            "cinnamon-quick-hub-${VERSION}-spices.tar.gz"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          sha256sum -- "${assets[@]}" > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-assets
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: github.ref_type == 'tag' && github.repository == 'dane-berryman/cinnamon-quick-hub'
+    needs: release-assets
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: release
+      - name: Publish the tagged release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUILT_COMMIT: ${{ github.sha }}
+        run: |
+          tag_ref="refs/tags/$TAG"
+          refs=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "$tag_ref" "$tag_ref^{}")
+          tagged_commit=$(awk -v ref="$tag_ref" '
+              $2 == ref { object = $1 }
+              $2 == ref "^{}" { commit = $1 }
+              END { print commit ? commit : object }
+          ' <<< "$refs")
+          if [[ "$tagged_commit" != "$BUILT_COMMIT" ]]; then
+            echo "Tag $TAG no longer identifies the commit used to build these packages." >&2
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+          mapfile -t assets < <(cut -d ' ' -f 3- SHA256SUMS)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${assets[@]}" SHA256SUMS

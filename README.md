@@ -44,7 +44,18 @@ The applet skips external monitor detection when `ddcutil` is missing. Volume an
 
 ## Install
 
-With Git installed, run these commands as your regular user.
+Download the package for your distribution from [GitHub Releases](https://github.com/dane-berryman/cinnamon-quick-hub/releases). Cinnamon 6.8 or newer must be available on your distribution. The packages contain the same architecture-independent applet files.
+
+| System | Install a downloaded package |
+| --- | --- |
+| Linux Mint, Debian, Ubuntu | `sudo apt install ./cinnamon-quick-hub_1.2.3-1_all.deb` |
+| Fedora | `sudo dnf install ./cinnamon-quick-hub-1.2.3-1.noarch.rpm` |
+| openSUSE | `sudo zypper install ./cinnamon-quick-hub-1.2.3-1.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./cinnamon-quick-hub-1.2.3-1-any.pkg.tar.zst` |
+
+Replace `1.2.3` with the downloaded version. If you downloaded `SHA256SUMS` next to the package, check it with `sha256sum --check --ignore-missing SHA256SUMS`.
+
+For a per-user installation, unpack the standalone ZIP into `${XDG_DATA_HOME:-$HOME/.local/share}/cinnamon/applets/`. The ZIP contains the applet UUID directory. You can also install a development copy from Git as your regular user.
 
 ```bash
 git clone https://github.com/dane-berryman/cinnamon-quick-hub.git
@@ -61,7 +72,11 @@ Cinnamon Quick Hub has its own applet ID. If upgrading from Quick Settings (`qui
 
 If Keep Awake is on in an older copy of Quick Hub, turn it off before updating so that copy can restore your timeout settings. The current version uses a Cinnamon session inhibitor and releases it when you turn the pill off or remove the applet.
 
-From inside your cloned repository, run the following commands.
+For a native package, install the new version with the same package manager. To remove it, use `sudo apt remove cinnamon-quick-hub`, `sudo dnf remove cinnamon-quick-hub`, `sudo zypper remove cinnamon-quick-hub`, or `sudo pacman -R cinnamon-quick-hub`. Native packages install the applet under `/usr/share/cinnamon/applets/`. They leave your Cinnamon applet settings in your home directory during install, upgrade, and removal.
+
+Keep one applet copy per machine or user. A ZIP, manual, or Spices copy under your user data directory takes precedence over a native package. Run `cinnamon-quick-hub-check` as your regular user after installing a native package to list the copies Cinnamon can find. If it reports a conflict, move the unwanted UUID directory outside the applet search paths. The applet also warns when it sees multiple copies. Native packages reject an existing unmanaged system applet that would be overwritten.
+
+To update a Git checkout installed by hand, run:
 
 ```bash
 git pull --ff-only
@@ -70,9 +85,24 @@ cp -R cinnamon-quick-hub@dane-berryman ~/.local/share/cinnamon/applets/
 
 If the applet is already running, log out and back in to load the updated files.
 
-## Build for Cinnamon Spices
+## Build packages
 
-Run `python3 spices/build.py /path/to/output` to build the submission tree and an install ZIP from the same applet files. From the output directory, run the [official validator](https://github.com/linuxmint/cinnamon-spices-applets/blob/master/validate-spice) with `cinnamon-quick-hub@dane-berryman` as its argument.
+From the main repository, use Python 3.11 or newer and select an output directory outside the applet source directory.
+
+```bash
+python3 packaging/build.py archives 1.2.3 dist
+python3 packaging/build.py deb 1.2.3 dist
+python3 packaging/build.py rpm 1.2.3 dist
+python3 packaging/build.py arch 1.2.3 dist
+```
+
+Run the commands for the formats you need. DEB uses `dpkg-deb`, RPM uses `rpmbuild`, and Arch uses the included [PKGBUILD](packaging/arch/PKGBUILD) with `makepkg` and `base-devel` as a regular user. Every format stages the applet through `spices/build.py`. The minimum Cinnamon version for native packages comes from `metadata.json`.
+
+The archive build produces a standalone ZIP and a Spices submission tarball. For an unpacked submission tree, run `python3 spices/build.py /path/to/output`, then run the [official validator](https://github.com/linuxmint/cinnamon-spices-applets/blob/master/validate-spice) from that output directory with `cinnamon-quick-hub@dane-berryman` as its argument. Submit updates to the Spices fork separately using the generated directory and upstream review process.
+
+The Linux packages workflow builds and tests packages on pull requests and assembles the five versioned artifacts with `SHA256SUMS`. A stable tag such as `v1.2.3` publishes that bundle to this repository's GitHub Releases after verifying its checksums and confirming the tag still points to the built commit.
+
+The package lifecycle checks exercise file conflicts, installation, upgrade, removal, and settings preservation. The native tests bypass dependency installation in disposable environments. A passing package test does not establish Cinnamon desktop compatibility on every distro or verify optional hardware and services. The applet's desktop testing is listed above.
 
 ## License
 
