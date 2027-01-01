@@ -100,7 +100,7 @@ Run the commands for the formats you need. DEB uses `dpkg-deb`, RPM uses `rpmbui
 
 The archive build produces a standalone ZIP and a Spices submission tarball. For an unpacked submission tree, run `python3 spices/build.py /path/to/output`, then run the [official validator](https://github.com/linuxmint/cinnamon-spices-applets/blob/master/validate-spice) from that output directory with `cinnamon-quick-hub@dane-berryman` as its argument. Submit updates to the Spices fork separately using the generated directory and upstream review process.
 
-The Linux packages workflow builds and tests packages on pull requests. A stable tag such as `v1.2.3` publishes the five artifacts and `SHA256SUMS` to this repository's GitHub Releases after validation. The workflow publishes only to this repository.
+The Linux packages workflow builds and tests packages on pull requests and assembles the five versioned artifacts with `SHA256SUMS`. A stable tag such as `v1.2.3` publishes that bundle to this repository's GitHub Releases after verifying its checksums and confirming the tag still points to the built commit.
 
 The package lifecycle checks exercise file conflicts, installation, upgrade, removal, and settings preservation. The native tests bypass dependency installation in disposable environments. A passing package test does not establish Cinnamon desktop compatibility on every distro or verify optional hardware and services. The applet's desktop testing is listed above.
 

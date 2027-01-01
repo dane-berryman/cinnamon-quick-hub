@@ -75,6 +75,15 @@ cmp "$work/conflict" "$target/applet.js"
 rm "$target/applet.js"
 rmdir "$target"
 
+mkdir -p "$(dirname "$checker")"
+cp "$work/conflict" "$checker"
+if install_package "$old_package"; then
+    echo "Installed over an unmanaged checker command" >&2
+    exit 1
+fi
+cmp "$work/conflict" "$checker"
+rm "$checker"
+
 old_version=$(artifact_version "$old_package")
 new_version=$(artifact_version "$new_package")
 [ "$old_version" != "$new_version" ]

@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   version:
+    if: github.event_name == 'pull_request' || !github.event.deleted
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -145,13 +146,12 @@ jobs:
           path: dist/*.pkg.tar.zst
           if-no-files-found: error
 
-  release:
-    name: Publish GitHub release
-    if: github.ref_type == 'tag' && github.repository == 'dane-berryman/cinnamon-quick-hub'
-    needs: [archives, deb, rpm, arch]
+  release-assets:
+    name: Verify release assets and checksums
+    needs: [version, archives, deb, rpm, arch]
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -161,10 +161,54 @@ jobs:
       - name: Generate release checksums
         working-directory: release
         run: |
-          sha256sum -- *.deb *.rpm *.pkg.tar.zst *.zip *.tar.gz > SHA256SUMS
-          sha256sum --check SHA256SUMS
+          assets=(
+            "cinnamon-quick-hub_${VERSION}-1_all.deb"
+            "cinnamon-quick-hub-${VERSION}-1.noarch.rpm"
+            "cinnamon-quick-hub-${VERSION}-1-any.pkg.tar.zst"
+            "cinnamon-quick-hub-${VERSION}.zip"
+            "cinnamon-quick-hub-${VERSION}-spices.tar.gz"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          sha256sum -- "${assets[@]}" > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-assets
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: github.ref_type == 'tag' && github.repository == 'dane-berryman/cinnamon-quick-hub'
+    needs: release-assets
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: release
       - name: Publish the tagged release
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes release/*
+          BUILT_COMMIT: ${{ github.sha }}
+        run: |
+          tag_ref="refs/tags/$TAG"
+          refs=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "$tag_ref" "$tag_ref^{}")
+          tagged_commit=$(awk -v ref="$tag_ref" '
+              $2 == ref { object = $1 }
+              $2 == ref "^{}" { commit = $1 }
+              END { print commit ? commit : object }
+          ' <<< "$refs")
+          if [[ "$tagged_commit" != "$BUILT_COMMIT" ]]; then
+            echo "Tag $TAG no longer identifies the commit used to build these packages." >&2
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+          mapfile -t assets < <(cut -d ' ' -f 3- SHA256SUMS)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${assets[@]}" SHA256SUMS
